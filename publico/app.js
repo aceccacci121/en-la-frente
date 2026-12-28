@@ -16,6 +16,7 @@ const memoria = {
 // ---------- Estado ----------
 let pantalla = 'inicio';      // inicio | armar | local | entrar | conectando | virtual
 let local = memoria.leer('local') ?? { partida: J.nuevaPartida(), paso: 'nota' };
+local.partida = { ...J.nuevaPartida(), ...local.partida }; // partidas guardadas con una version anterior
 let red = null;               // ultimo estado que mando el servidor
 let campos = { nombre: memoria.leer('nombre') ?? '', codigo: '', pregunta: '', numero: '' };
 let sel = null;               // numero tocado en la tira
@@ -42,13 +43,17 @@ function tira(v) {
   const yo = v.jugadores.find(j => j.id === v.yo);
   const quedan = new Set(J.posibles(v.max, yo.historial));
   const mios = tachados[v.yo] ?? [];
-  return `<div class="tira" role="group" aria-label="Números posibles">${Array.from({ length: v.max }, (_, i) => {
+  const libres = [...quedan].filter(n => !mios.includes(n)).length;
+  return `<h3>${libres === 1 ? 'Queda 1 número posible' : `Quedan ${libres} números posibles`}</h3><div class="tira" role="group" aria-label="Números posibles">${Array.from({ length: v.max }, (_, i) => {
     const n = i + 1, no = !quedan.has(n) || mios.includes(n);
     return `<button data-a="tocar" data-v="${n}" class="${no ? 'no' : ''} ${sel === n ? 'sel' : ''}" aria-label="${n}${no ? ', tachado' : ''}" aria-pressed="${sel === n}">${n}</button>`;
   }).join('')}</div>
   ${sel ? `<div class="fila cae">${boton('arriesgar', `Arriesgar el ${sel}`, 'fuerte crece', sel)}${quedan.has(sel) ? boton('tachar', mios.includes(sel) ? 'Destachar' : 'Tachar', 'bnose', sel) : ''}</div>`
     : '<small>Tocá un número para arriesgarlo o tacharlo.</small>'}`;
 }
+
+// Lo que ya pregunto, siempre a la vista arriba de todo.
+const sabido = lista => (lista.length ? `<section class="hoja sabido"><h3>Lo que ya preguntaste</h3><ul>${[...lista].reverse().map(h => `<li>${esc(h.texto)} <b class="v${h.r}">${VOTO[h.r]}</b></li>`).join('')}</ul></section>` : '');
 
 function historial(lista, vacio) {
   if (!lista.length) return vacio ? `<p>${vacio}</p>` : '';
@@ -60,15 +65,16 @@ const SUGERENCIAS = ['¿Es mayor que ', '¿Está entre ', '¿Es par?', '¿Es mú
 // Pantalla de quien pregunta. No incluye nunca su carta: la vista del juego ya viene sin ella.
 function preguntar(v) {
   const yo = v.jugadores.find(j => j.id === v.yo);
-  return `<section class="hoja">
+  const solo = v.jugadores.filter(j => j.puesto === null && !j.fuera).length === 1;
+  const aviso = { adivinar: 'Preguntá todo lo que quieras hasta adivinar.', tres: `Te ${3 - v.hechas === 1 ? 'queda 1 pregunta' : `quedan ${3 - v.hechas} preguntas`} en este turno.`, no: 'Seguís preguntando hasta que te digan que no.' }[v.ritmo];
+  return `<p>${aviso}</p>${sabido(yo.historial)}<section class="hoja">
     <form data-form="preguntar"><label>Tu pregunta${campo('pregunta', 'maxlength="120" placeholder="¿Está entre el 1 y el 25?" enterkeyhint="send"')}</label></form>
     <div class="sugerencias">${SUGERENCIAS.map(s => boton('sugerir', s.trim().replace(/([^?])$/, '$1…'), '', s)).join('')}</div>
     <p class="entendi" id="entendi"></p>
     ${boton('preguntar', 'Preguntar', 'fuerte')}
   </section>
   <section class="hoja">${tira(v)}</section>
-  <section class="hoja"><h3>Tus preguntas</h3>${historial(yo.historial, 'Todavía no preguntaste nada.')}</section>
-  ${boton('saltar', 'Pasar el turno', 'chato')}`;
+  ${solo ? '' : boton('saltar', 'Pasar el turno', 'chato')}`;
 }
 
 function entendido() {
@@ -76,15 +82,18 @@ function entendido() {
   if (!el) return;
   const t = campos.pregunta.trim(), r = t && J.interpretar(t);
   el.textContent = !t || /[^?\d]$/.test(t) && !r ? '' : !r ? 'Esta la contestan ustedes. Tachá los números a mano.'
-    : r.t === 'igual' ? `Esto es arriesgar el ${r.a}: si fallás, pasa el turno.`
+    : r.t === 'igual' ? `Esto es arriesgar el ${r.a}: si fallás, ${(enRed() ? red : p()).ritmo === 'adivinar' ? 'suma un intento' : 'pasa el turno'}.`
     : r.t === 'entre' ? `Cuenta también el ${r.a} y el ${r.b}. Se tachan solos.` : 'Con la respuesta, los números se tachan solos.';
 }
 
+const RITMO = { adivinar: 'Hasta adivinar', tres: '3 preguntas', no: 'Hasta un no' };
 function ajustes(v) {
   return `<fieldset class="opciones"><legend>Números</legend>${J.RANGOS.map(n => `<button data-a="max" data-v="${n}" aria-pressed="${v.max === n}">1 al ${n}</button>`).join('')}</fieldset>
   <fieldset class="opciones"><legend>Quién los reparte</legend>
     <button data-a="modo" data-v="azar" aria-pressed="${v.modo === 'azar'}">Al azar</button>
-    <button data-a="modo" data-v="elegir" aria-pressed="${v.modo === 'elegir'}">Elegimos nosotros</button></fieldset>`;
+    <button data-a="modo" data-v="elegir" aria-pressed="${v.modo === 'elegir'}">Elegimos nosotros</button></fieldset>
+  <fieldset class="opciones"><legend>Cada turno dura</legend>${J.RITMOS.map(r => `<button data-a="ritmo" data-v="${r}" aria-pressed="${v.ritmo === r}">${RITMO[r]}</button>`).join('')}</fieldset>
+  <small>${v.ritmo === 'adivinar' ? 'Juegan todos y gana quien adivina con menos intentos.' : 'Gana quien adivina primero.'}</small>`;
 }
 
 const respuestas = marcado => `<div class="respuestas">${['si', 'no', 'nose'].map(r => boton('votar', VOTO[r], `b${r} ${r} ${marcado === r ? 'elegido' : ''}`, r)).join('')}</div>`;
@@ -95,8 +104,9 @@ const salir = () => (confirmaSalir
 
 function final(v, puedeSeguir) {
   const orden = [...v.jugadores].sort((a, b) => (a.puesto ?? 99) - (b.puesto ?? 99));
-  const primero = orden[0];
-  return `<h1>${primero.puesto === 1 ? `Ganó ${esc(primero.nombre)}` : 'Fin de la partida'}</h1>
+  const ganan = orden.filter(j => j.puesto === 1).map(j => esc(j.nombre));
+  const titulo = !ganan.length ? 'Fin de la partida' : ganan.length === 1 ? `Ganó ${ganan[0]}` : `Empate: ${ganan.join(' y ')}`;
+  return `<h1>${titulo}</h1>
   <section class="hoja"><ol class="podio">${orden.map(j => `<li><div class="papelito">${j.carta ?? '?'}</div><div><strong>${esc(j.nombre)}</strong>
     <small>${j.puesto ? `Adivinó en ${j.historial.length} ${j.historial.length === 1 ? 'intento' : 'intentos'}` : j.fuera ? 'Se fue' : 'No llegó a adivinar'}</small>
     ${j.historial.length ? `<details><summary>Ver preguntas</summary>${historial(j.historial)}</details>` : ''}</div></li>`).join('')}</ol></section>
@@ -126,7 +136,7 @@ const PANTALLAS = {
       ${boton('virtual', 'Virtual<span>Cada uno en su teléfono, con un código de sala</span>')}
       <details><summary>Cómo se juega</summary><ol>
         <li>Cada jugador tiene un número. Lo ven todos menos él.</li><li>En tu turno hacés una pregunta de sí o no.</li>
-        <li>Si es sí, preguntás de nuevo. Si es no, pasa el turno.</li><li>Cuando creas saberlo, arriesgá. Si fallás, pasa el turno.</li></ol></details>
+        <li>Seguís preguntando hasta adivinar. Tus preguntas y las respuestas quedan anotadas.</li><li>Después le toca al siguiente. Gana quien adivina con menos intentos.</li><li>Al armar la partida pueden elegir turnos más cortos.</li></ol></details>
     </div>`,
 
   armar: () => `<div>${boton('inicio', 'Volver', 'chato')}<h2>¿Quiénes juegan?</h2></div>
@@ -179,7 +189,7 @@ const PANTALLAS = {
       return `<h2>Pasales este código a tus amigos</h2><div class="papelito codigo" aria-label="Código ${v.sala.split('').join(' ')}">${v.sala}</div>
         <div class="fila"><div class="qr" role="img" aria-label="Código QR para entrar a la sala">${qr(link)}</div><div class="crece">${boton('compartir', 'Compartir link', '', link)}</div></div>
         <section class="hoja"><h3>${v.jugadores.length === 1 ? 'Por ahora estás solo en la sala' : `Son ${v.jugadores.length} en la sala`}</h3><ul class="lista">${v.jugadores.map(j => `<li>${esc(j.nombre)}${j.id === v.yo ? ' (vos)' : ''}${j.conectado ? '' : ' (sin conexión)'}${jefe && j.id !== v.yo ? boton('sacar', 'Sacar', 'chato', j.id) : ''}</li>`).join('')}</ul></section>
-        ${jefe ? `<section class="hoja">${ajustes(v)}</section>` : `<p>Números del 1 al ${v.max}, ${v.modo === 'azar' ? 'repartidos al azar' : 'elegidos entre ustedes'}.</p>`}
+        ${jefe ? `<section class="hoja">${ajustes(v)}</section>` : `<p>Números del 1 al ${v.max}, ${v.modo === 'azar' ? 'repartidos al azar' : 'elegidos entre ustedes'}. Cada turno: ${RITMO[v.ritmo].toLowerCase()}.</p>`}
         <div class="abajo">${jefe ? `<button data-a="empezar" class="nota" ${v.jugadores.length < 2 ? 'disabled' : ''}>Empezar</button>` : '<p>Empieza cuando lo decida quien maneja la sala.</p>'}${boton('salir', 'Salir de la sala', 'chato')}</div>`;
     }
     if (v.fase === 'elegir') return v.yaElegi
@@ -187,7 +197,7 @@ const PANTALLAS = {
       : `<h2>Elegile un número a ${esc(v.leElijoA)}</h2><form data-form="elegir" class="hoja"><label>Número del 1 al ${v.max}${campo('numero', 'inputmode="numeric" maxlength="3"')}</label><button class="fuerte">Listo</button></form><div class="abajo">${salir()}</div>`;
 
     const yo = v.jugadores.find(j => j.id === v.yo), miTurno = v.turno === v.yo, u = v.ultimo;
-    const mesa = `<ul class="mesa">${v.jugadores.filter(j => !j.fuera).map(j => `<li class="${j.id === v.turno ? 'actual' : ''} ${j.conectado ? '' : 'ausente'}"><div class="papelito">${j.carta ?? '?'}</div>${j.id === v.yo ? 'Vos' : esc(j.nombre)}${j.puesto ? `<br>${j.puesto}.º` : ''}${j.conectado ? '' : '<br>sin conexión'}</li>`).join('')}</ul>`;
+    const mesa = `<ul class="mesa">${v.jugadores.filter(j => !j.fuera).map(j => `<li class="${j.id === v.turno ? 'actual' : ''} ${j.conectado ? '' : 'ausente'}"><div class="papelito">${j.carta ?? '?'}</div>${j.id === v.yo ? 'Vos' : esc(j.nombre)}${j.puesto ? `<br>${v.ritmo === 'adivinar' ? `en ${j.historial.length}` : `${j.puesto}.º`}` : ''}${j.conectado ? '' : '<br>sin conexión'}</li>`).join('')}</ul>`;
     const banda = u ? `<p class="banda">${u.id === v.yo ? 'Vos' : esc(u.nombre)}: ${esc(u.texto)} <strong>${VOTO[u.r]}</strong>${u.corregida ? ' (lo corrigió la app)' : ''}</p>` : '';
     let centro;
     if (v.fase === 'voto') {
@@ -333,8 +343,8 @@ const acciones = {
   local() {
     if (p().fase === 'fin') J.volverASala(p());
     else if (p().fase !== 'sala') {
-      const { jugadores, max, modo } = p();
-      local.partida = { ...J.nuevaPartida(), max, modo };
+      const { jugadores, max, modo, ritmo } = p();
+      local.partida = { ...J.nuevaPartida(), max, modo, ritmo };
       for (const j of jugadores) J.agregar(local.partida, j.id, j.nombre);
     }
     campos.nombre = '';
@@ -351,6 +361,7 @@ const acciones = {
   sacar(id) { jugada({ t: 'quitar', id }, () => J.quitar(p(), id)); },
   max(n) { jugada({ t: 'configurar', max: +n }, () => J.configurar(p(), { max: +n })); },
   modo(m) { jugada({ t: 'configurar', modo: m }, () => J.configurar(p(), { modo: m })); },
+  ritmo(r) { jugada({ t: 'configurar', ritmo: r }, () => J.configurar(p(), { ritmo: r })); },
   empezar() {
     jugada({ t: 'empezar' }, () => {
       J.empezar(p());

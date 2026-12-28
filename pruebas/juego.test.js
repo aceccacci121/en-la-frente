@@ -19,8 +19,9 @@ for (const [q, si, no] of casos) test('entiende ' + q, () => {
 for (const q of ['¿Es par y mayor que 50?', '¿No es par?', '¿Es mi edad?', '¿Es múltiplo de 0?', '¿Es par o primo?', '', 'constructor'])
   test('no adivina con ' + q, () => assert.equal(J.interpretar(q), null));
 
-function mesa(cartas) {
+function mesa(cartas, ritmo = 'no') {
   const p = J.nuevaPartida();
+  J.configurar(p, { ritmo });
   cartas.forEach((_, i) => J.agregar(p, 'j' + i, 'Jugador ' + i));
   J.empezar(p);
   cartas.forEach((c, i) => { p.jugadores[i].carta = c; });
@@ -34,6 +35,25 @@ test('con si sigue, con no pasa', () => {
   J.preguntar(p, 'j0', '¿Es mayor que 60?'); J.votar(p, 'j1', 'no'); J.votar(p, 'j2', 'no');
   assert.equal(p.turno, 1);
   assert.deepEqual([J.posibles(100, p.jugadores[0].historial)[0], J.posibles(100, p.jugadores[0].historial).at(-1)], [2, 60]);
+});
+test('hasta adivinar: sigue con no y al arriesgar mal, y gana el de menos intentos', () => {
+  const p = mesa([50, 7, 9], 'adivinar');
+  J.preguntar(p, 'j0', '¿Es impar?'); J.votar(p, 'j1', 'no'); J.votar(p, 'j2', 'no'); assert.equal(p.turno, 0);
+  J.arriesgar(p, 'j0', 48); assert.equal(p.turno, 0);
+  J.arriesgar(p, 'j0', 50); assert.equal(p.turno, 1);
+  J.arriesgar(p, 'j1', 7); assert.equal(p.turno, 2); assert.equal(p.fase, 'turno');
+  J.saltar(p, 'j2'); assert.equal(p.turno, 2, 'queda uno solo');
+  J.arriesgar(p, 'j2', 9); assert.equal(p.fase, 'fin');
+  assert.deepEqual(p.jugadores.map(j => j.puesto), [3, 1, 1]);
+});
+test('hasta adivinar: si se va el ultimo que faltaba, termina', () => {
+  const p = mesa([50, 7, 9], 'adivinar'); J.arriesgar(p, 'j0', 50); J.arriesgar(p, 'j1', 7); J.quitar(p, 'j2'); assert.equal(p.fase, 'fin');
+});
+test('de a tres preguntas', () => {
+  const p = mesa([50, 7], 'tres');
+  for (const q of ['¿Es impar?', '¿Es primo?']) { J.preguntar(p, 'j0', q); J.votar(p, 'j1', 'no'); assert.equal(p.turno, 0); }
+  J.preguntar(p, 'j0', '¿Da suerte?'); J.votar(p, 'j1', 'nose'); assert.equal(p.turno, 0);
+  J.preguntar(p, 'j0', '¿Es par?'); J.votar(p, 'j1', 'si'); assert.equal(p.turno, 1); assert.equal(p.hechas, 0);
 });
 test('corrige un voto equivocado', () => {
   const p = mesa([50, 7]);

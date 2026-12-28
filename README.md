@@ -27,7 +27,8 @@ npm test
 
 ## Reglas
 
-- Con "sí" se sigue preguntando. Con "no" pasa el turno. "No sé" o empate no cuentan.
+- Cada turno dura, según lo que elijan al armar la partida: hasta adivinar (lo normal; gana quien usa menos intentos), 3 preguntas, o hasta la primera respuesta "no". En estos dos gana quien adivina primero y arriesgar mal pasa el turno.
+- "No sé" o empate no cuentan como pregunta del turno.
 - Si la app entiende la pregunta (mayor, menor, entre, par, primo, múltiplo, termina en...), hace la cuenta, corrige una respuesta equivocada y tacha los números. Las demás las decide la mayoría.
 - "¿Es el 50?" cuenta como arriesgar.
 - El servidor nunca le manda a un jugador su propio número hasta que lo adivina o termina la partida.

@@ -33,6 +33,7 @@ test('partida virtual completa, sin filtrar la carta propia, con reconexion', as
   beto.mandar({ t: 'entrar', sala: sala.toLowerCase(), nombre: 'Beto' });
   await beto.hasta(m => m.t === 'estado');
   beto.mandar({ t: 'empezar' }); await beto.hasta(m => m.t === 'aviso');
+  ana.mandar({ t: 'configurar', ritmo: 'no' });
   ana.mandar({ t: 'empezar' });
   const a = await ana.hasta(m => m.fase === 'turno'), b = await beto.hasta(m => m.fase === 'turno');
   const suya = v => v.jugadores.find(j => j.id === v.yo).carta, ajena = v => v.jugadores.find(j => j.id !== v.yo).carta;
