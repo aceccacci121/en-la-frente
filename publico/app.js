@@ -16,7 +16,8 @@ const memoria = {
 // ---------- Estado ----------
 let pantalla = 'inicio';      // inicio | armar | local | entrar | conectando | virtual
 let local = memoria.leer('local') ?? { partida: J.nuevaPartida(), paso: 'nota' };
-local.partida = { ...J.nuevaPartida(), ...local.partida }; // partidas guardadas con una version anterior
+local.partida = { ...J.nuevaPartida(), ...local.partida };
+if (!J.RITMOS.includes(local.partida.ritmo)) local.partida.ritmo = 'una'; // partidas guardadas con una version anterior
 let red = null;               // ultimo estado que mando el servidor
 let campos = { nombre: memoria.leer('nombre') ?? '', codigo: '', pregunta: '', numero: '' };
 let sel = null;               // numero tocado en la tira
@@ -66,7 +67,7 @@ const SUGERENCIAS = ['¿Es mayor que ', '¿Está entre ', '¿Es par?', '¿Es mú
 function preguntar(v) {
   const yo = v.jugadores.find(j => j.id === v.yo);
   const solo = v.jugadores.filter(j => j.puesto === null && !j.fuera).length === 1;
-  const aviso = { adivinar: 'Preguntá todo lo que quieras hasta adivinar.', tres: `Te ${3 - v.hechas === 1 ? 'queda 1 pregunta' : `quedan ${3 - v.hechas} preguntas`} en este turno.`, no: 'Seguís preguntando hasta que te digan que no.' }[v.ritmo];
+  const aviso = v.ritmo === 'una' ? 'Hacé una pregunta y pasa el turno.' : 'Preguntá todo lo que quieras hasta adivinar.';
   return `<p>${aviso}</p>${sabido(yo.historial)}<section class="hoja">
     <form data-form="preguntar"><label>Tu pregunta${campo('pregunta', 'maxlength="120" placeholder="¿Está entre el 1 y el 25?" enterkeyhint="send"')}</label></form>
     <div class="sugerencias">${SUGERENCIAS.map(s => boton('sugerir', s.trim().replace(/([^?])$/, '$1…'), '', s)).join('')}</div>
@@ -86,7 +87,7 @@ function entendido() {
     : r.t === 'entre' ? `Cuenta también el ${r.a} y el ${r.b}. Se tachan solos.` : 'Con la respuesta, los números se tachan solos.';
 }
 
-const RITMO = { adivinar: 'Hasta adivinar', tres: '3 preguntas', no: 'Hasta un no' };
+const RITMO = { una: '1 pregunta', adivinar: 'Hasta adivinar' };
 function ajustes(v) {
   return `<fieldset class="opciones"><legend>Números</legend>${J.RANGOS.map(n => `<button data-a="max" data-v="${n}" aria-pressed="${v.max === n}">1 al ${n}</button>`).join('')}</fieldset>
   <fieldset class="opciones"><legend>Quién los reparte</legend>
@@ -136,7 +137,7 @@ const PANTALLAS = {
       ${boton('virtual', 'Virtual<span>Cada uno en su teléfono, con un código de sala</span>')}
       <details><summary>Cómo se juega</summary><ol>
         <li>Cada jugador tiene un número. Lo ven todos menos él.</li><li>En tu turno hacés una pregunta de sí o no.</li>
-        <li>Seguís preguntando hasta adivinar. Tus preguntas y las respuestas quedan anotadas.</li><li>Después le toca al siguiente. Gana quien adivina con menos intentos.</li><li>Al armar la partida pueden elegir turnos más cortos.</li></ol></details>
+        <li>Te contesten lo que te contesten, le toca al siguiente.</li><li>La app te guarda tus preguntas y las respuestas para tu próximo turno.</li><li>En tu turno también podés arriesgar. Gana quien adivina primero.</li></ol></details>
     </div>`,
 
   armar: () => `<div>${boton('inicio', 'Volver', 'chato')}<h2>¿Quiénes juegan?</h2></div>
@@ -207,7 +208,7 @@ const PANTALLAS = {
         : `<section class="hoja"><h3>${esc(actual.nombre)}, que tiene el ${actual.carta}, pregunta:</h3><h2>${esc(v.pregunta.texto)}</h2>${respuestas(v.miVoto)}${v.miVoto ? `<p>Falta: ${faltan.join(', ')}.</p>` : ''}</section>`;
     } else centro = miTurno ? `<h2>Te toca preguntar</h2>${preguntar(v)}` : `<h2>${esc(actual.nombre)} está pensando su pregunta</h2>`;
     if (!miTurno && !actual.conectado) centro += boton('saltar', `Pasar el turno de ${esc(actual.nombre)}`);
-    const notas = miTurno && v.fase === 'turno' ? '' : `<section class="hoja"><h3>Tus preguntas</h3>${historial(yo.historial, 'Todavía no preguntaste nada.')}</section>`;
+    const notas = miTurno && v.fase === 'turno' ? '' : `<section class="hoja"><h3>Lo que ya preguntaste</h3>${historial(yo.historial, 'Todavía no preguntaste nada.')}</section>`;
     return mesa + banda + centro + notas + salir();
   },
 };

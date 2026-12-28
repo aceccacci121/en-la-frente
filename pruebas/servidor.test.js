@@ -33,7 +33,6 @@ test('partida virtual completa, sin filtrar la carta propia, con reconexion', as
   beto.mandar({ t: 'entrar', sala: sala.toLowerCase(), nombre: 'Beto' });
   await beto.hasta(m => m.t === 'estado');
   beto.mandar({ t: 'empezar' }); await beto.hasta(m => m.t === 'aviso');
-  ana.mandar({ t: 'configurar', ritmo: 'no' });
   ana.mandar({ t: 'empezar' });
   const a = await ana.hasta(m => m.fase === 'turno'), b = await beto.hasta(m => m.fase === 'turno');
   const suya = v => v.jugadores.find(j => j.id === v.yo).carta, ajena = v => v.jugadores.find(j => j.id !== v.yo).carta;
@@ -48,6 +47,8 @@ test('partida virtual completa, sin filtrar la carta propia, con reconexion', as
   await beto.hasta(m => m.fase === 'voto'); beto.mandar({ t: 'votar', voto: 'si' });
   await ana2.hasta(m => m.ultimo?.r === 'si');
   for (const crudo of [...ana.crudos, ...ana2.crudos]) { const m = JSON.parse(crudo); if (m.t === 'estado') assert.equal(suya(m), null); }
+  beto.mandar({ t: 'arriesgar', numero: (ajena(a) % 100) + 1 });
+  await ana2.hasta(m => m.fase === 'turno' && m.turno === m.yo);
   ana2.mandar({ t: 'arriesgar', numero: ajena(b) });
   const fin = await ana2.hasta(m => m.fase === 'fin');
   assert.equal(fin.jugadores[0].puesto, 1); assert.equal(suya(fin), ajena(b));

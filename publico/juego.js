@@ -2,8 +2,8 @@
 
 export const MAX_JUGADORES = 10;
 export const RANGOS = [20, 50, 100];
-// Cuanto dura el turno: hasta adivinar el numero, 3 preguntas, o hasta la primera respuesta "no".
-export const RITMOS = ['adivinar', 'tres', 'no'];
+// Cuanto dura el turno: una sola pregunta, sea cual sea la respuesta, o hasta adivinar el numero.
+export const RITMOS = ['una', 'adivinar'];
 
 // ---------- Lector de preguntas ----------
 
@@ -96,7 +96,7 @@ function azar(n) {
 }
 
 export function nuevaPartida() {
-  return { fase: 'sala', max: 100, modo: 'azar', ritmo: 'adivinar', jugadores: [], turno: 0, hechas: 0, arranca: 0, pregunta: null, votos: {}, ultimo: null, movida: 0 };
+  return { fase: 'sala', max: 100, modo: 'azar', ritmo: 'una', jugadores: [], turno: 0, arranca: 0, pregunta: null, votos: {}, ultimo: null, movida: 0 };
 }
 
 export function agregar(p, id, nombre) {
@@ -134,7 +134,7 @@ export function empezar(p) {
   exigir(p.fase === 'sala', 'La partida ya empezó.');
   exigir(p.jugadores.length >= 2, 'Hacen falta al menos 2 jugadores.');
   for (const j of p.jugadores) Object.assign(j, { carta: null, historial: [], puesto: null });
-  Object.assign(p, { turno: p.arranca % p.jugadores.length, pregunta: null, votos: {}, ultimo: null, hechas: 0 });
+  Object.assign(p, { turno: p.arranca % p.jugadores.length, pregunta: null, votos: {}, ultimo: null });
   p.arranca = p.turno + 1;
   p.fase = 'elegir';
   if (p.modo === 'azar') completarCartas(p);
@@ -172,7 +172,7 @@ export function completarCartas(p, soloAusentes = false) {
 
 const jugando = p => p.jugadores.filter(j => j.puesto === null && !j.fuera);
 
-// Con "hasta adivinar" juegan todos y gana el de menos intentos. Con los otros ritmos gana el primero en adivinar.
+// Con "hasta adivinar" juegan todos y gana el de menos intentos. Con una pregunta por turno gana el primero en adivinar.
 function termino(p) {
   const activos = p.jugadores.filter(j => !j.fuera).length;
   return activos <= 1 || jugando(p).length <= (p.ritmo === 'adivinar' ? 0 : 1);
@@ -259,8 +259,7 @@ function resolver(p) {
   p.pregunta = null;
   p.votos = {};
   p.fase = 'turno';
-  if (r !== 'nose') p.hechas++;
-  if ((p.ritmo === 'no' && r === 'no') || (p.ritmo === 'tres' && p.hechas >= 3)) pasar(p);
+  if (p.ritmo === 'una') pasar(p);
 }
 
 function anotar(p, j, entrada) {
@@ -272,7 +271,6 @@ function anotar(p, j, entrada) {
 function pasar(p) {
   p.pregunta = null;
   p.votos = {};
-  p.hechas = 0;
   p.fase = 'turno';
   do p.turno = (p.turno + 1) % p.jugadores.length;
   while (p.jugadores[p.turno].puesto !== null || p.jugadores[p.turno].fuera);
@@ -303,7 +301,7 @@ export function volverASala(p) {
 export function vista(p, id) {
   const repartidas = p.fase !== 'elegir' && p.fase !== 'sala';
   return {
-    yo: id, fase: p.fase, max: p.max, modo: p.modo, ritmo: p.ritmo, hechas: p.hechas, ultimo: p.ultimo, movida: p.movida,
+    yo: id, fase: p.fase, max: p.max, modo: p.modo, ritmo: p.ritmo, ultimo: p.ultimo, movida: p.movida,
     turno: p.jugadores[p.turno]?.id ?? null,
     pregunta: p.pregunta,
     votaron: Object.keys(p.votos),
