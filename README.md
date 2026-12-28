@@ -34,7 +34,7 @@ npm test
 
 ## Publicarlo
 
-`render.yaml` deja listo el servicio en Render con plan gratuito: en Render, New > Blueprint y elegir este repo. Ese plan se duerme a los 15 minutos sin uso y tarda cerca de un minuto en despertar. Las partidas están en memoria: si el servidor se reinicia, se pierden.
+Está en Render, con plan gratuito: https://en-la-frente.onrender.com. Se creó como Web Service desde la dirección pública del repo, así que los cambios no se publican solos: después de subirlos, en Render hay que tocar Manual Deploy > Deploy latest commit. Ese plan se duerme a los 15 minutos sin uso y tarda cerca de un minuto en despertar. Las partidas están en memoria: si el servidor se reinicia, se pierden.
 
 Si la web se publica aparte (GitHub Pages, por ejemplo), poner la dirección del servidor en `window.SERVIDOR`, en `publico/index.html`.
 

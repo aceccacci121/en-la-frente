@@ -253,14 +253,17 @@ function abrir() {
   clearTimeout(reintento);
   const esta = ws = new WebSocket(BASE.replace(/^http/, 'ws') + '/ws');
   esta.onopen = () => {
-    const sesion = memoria.leer('sesion') ?? sesionViva;
+    const sesion = sesionViva ?? memoria.leer('sesion');
     esta.send(JSON.stringify(primerMensaje ?? { t: 'volver', ...sesion }));
   };
   esta.onmessage = e => { if (ws === esta) recibir(JSON.parse(e.data)); };
   esta.onclose = () => {
     if (ws !== esta) return;
     ws = null;
-    if (!sesionViva) { if (pantalla === 'conectando') ir('entrar'); return; }
+    if (!sesionViva) {
+      if (pantalla === 'conectando') { ir('entrar'); avisar('No se pudo conectar con la sala. Probá de nuevo o cambiá de wifi a datos.'); }
+      return;
+    }
     if (pantalla === 'virtual') avisar('Se cortó la conexión. Volviendo a entrar…');
     reintento = setTimeout(abrir, Math.min(1000 * 2 ** alConectarFalla++, 10_000));
   };
