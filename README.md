@@ -1,0 +1,43 @@
+# En la frente
+
+Juego web para grupos. Cada jugador tiene un número que ven todos menos él, y lo adivina con preguntas de sí o no.
+
+- **Local:** un solo celular que se van pasando. No necesita servidor.
+- **Virtual:** cada uno en su teléfono, en una sala con código. Necesita el servidor.
+
+## Probarlo en la compu
+
+Hace falta Node 20 o más nuevo.
+
+```
+npm install
+npm start        # http://localhost:3000
+npm test
+```
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `publico/juego.js` | Reglas y lector de preguntas. Lo usan los dos modos |
+| `publico/app.js` | Pantallas, partida local y conexión con la sala |
+| `publico/index.html` | Página y estilos |
+| `servidor.js` | Sirve la web y maneja las salas |
+| `pruebas/` | Pruebas de las reglas y del servidor |
+
+## Reglas
+
+- Con "sí" se sigue preguntando. Con "no" pasa el turno. "No sé" o empate no cuentan.
+- Si la app entiende la pregunta (mayor, menor, entre, par, primo, múltiplo, termina en...), hace la cuenta, corrige una respuesta equivocada y tacha los números. Las demás las decide la mayoría.
+- "¿Es el 50?" cuenta como arriesgar.
+- El servidor nunca le manda a un jugador su propio número hasta que lo adivina o termina la partida.
+
+## Publicarlo
+
+`render.yaml` deja listo el servicio en Render con plan gratuito: en Render, New > Blueprint y elegir este repo. Ese plan se duerme a los 15 minutos sin uso y tarda cerca de un minuto en despertar. Las partidas están en memoria: si el servidor se reinicia, se pierden.
+
+Si la web se publica aparte (GitHub Pages, por ejemplo), poner la dirección del servidor en `window.SERVIDOR`, en `publico/index.html`.
+
+## Licencia
+
+MIT. Incluye qrcode-generator (MIT), Permanent Marker (Apache 2.0) y Figtree (SIL OFL 1.1).
