@@ -6,6 +6,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import * as juego from './publico/juego.js';
+import { crearContador } from './contador.js';
 
 const PUBLICO = fileURLToPath(new URL('./publico/', import.meta.url));
 const TIPOS = {
@@ -17,13 +18,41 @@ const MAX_SALAS = 500;
 const SALA_VACIA_MS = 30 * 60_000;
 const SIN_SENAL_MS = 60_000;
 
-export function crearServidor() {
+export function crearServidor(contador = crearContador()) {
   const salas = new Map(); // codigo -> { codigo, partida, sesiones: Map(token -> {id, ws}), vaciaDesde }
+
+  const cupos = new Map(); // direccion -> partidas locales anotadas en el ultimo minuto
+  let minuto = 0;
+
+  // Una partida local empieza en el celular: avisa solo la categoria.
+  function anotarLocal(req, res) {
+    const ahora = Math.floor(Date.now() / 60_000);
+    if (ahora !== minuto) { minuto = ahora; cupos.clear(); }
+    const quien = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0];
+    const van = (cupos.get(quien) ?? 0) + 1;
+    cupos.set(quien, van);
+    if (van > 10) return res.writeHead(429).end();
+    let texto = '';
+    req.setEncoding('utf8');
+    req.on('error', () => {});
+    req.on('data', d => { texto += d; if (texto.length > 100) req.destroy(); });
+    req.on('end', () => res.writeHead(contador.partida(texto, 'local') ? 204 : 400).end());
+  }
 
   const http = createServer(async (req, res) => {
     const ruta = new URL(req.url, 'http://x').pathname;
     if (ruta === '/salud') return res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
-    const archivo = ruta === '/' ? 'index.html' : ruta.slice(1);
+    if (ruta === '/partida') return req.method === 'POST' ? anotarLocal(req, res) : res.writeHead(405).end();
+    if (ruta === '/ranking.json') {
+      try {
+        const datos = JSON.stringify(await contador.ranking());
+        return res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(datos);
+      } catch (e) {
+        console.error(e.message);
+        return res.writeHead(503).end();
+      }
+    }
+    const archivo = ruta === '/' ? 'index.html' : ruta === '/ranking' ? 'ranking.html' : ruta.slice(1);
     if (!/^[\w-]+\.\w+$/.test(archivo)) return res.writeHead(404).end();
     try {
       const datos = await readFile(join(PUBLICO, archivo));
@@ -86,7 +115,7 @@ export function crearServidor() {
 
   const acciones = {
     configurar: (s, id, m) => { soloAnfitrion(s, id); juego.configurar(s.partida, m); },
-    empezar: (s, id) => { soloAnfitrion(s, id); juego.empezar(s.partida); },
+    empezar: (s, id) => { soloAnfitrion(s, id); juego.empezar(s.partida); contador.partida(s.partida.tema, 'virtual'); },
     completar: (s, id) => { soloAnfitrion(s, id); juego.completarCartas(s.partida); },
     otra: (s, id) => { soloAnfitrion(s, id); juego.volverASala(s.partida); },
     quitar: (s, id, m) => {
@@ -170,6 +199,7 @@ export function crearServidor() {
   });
 
   const reloj = setInterval(() => {
+    contador.reintentar();
     const ahora = Date.now();
     for (const ws of wss.clients) {
       ws.cupo = 0;
@@ -184,5 +214,6 @@ export function crearServidor() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const puerto = process.env.PORT ?? 3000;
-  crearServidor().http.listen(puerto, () => console.log(`En la frente: http://localhost:${puerto}`));
+  // Render pone la direccion publica del servicio: cada copia del juego cuenta lo suyo.
+  crearServidor(crearContador(process.env.RENDER_EXTERNAL_HOSTNAME)).http.listen(puerto, () => console.log(`En la frente: http://localhost:${puerto}`));
 }

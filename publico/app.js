@@ -501,6 +501,7 @@ const acciones = {
   empezar() {
     jugada({ t: 'empezar' }, () => {
       J.empezar(p());
+      fetch(BASE + '/partida', { method: 'POST', body: p().tema, keepalive: true }).catch(() => {}); // solo suma uno a la categoria
       tachados = {}; memoria.guardar('tachados', tachados);
       nuevoTurno(); local.paso = 'nota'; pantalla = 'local';
     });

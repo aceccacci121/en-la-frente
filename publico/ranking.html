@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ranking de En la frente</title>
+<meta name="theme-color" content="#d92b68">
+<link rel="icon" href="icono-192.png">
+<style>
+@font-face{font-family:'Permanent Marker';src:url(marcador.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Figtree;src:url(figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+:root{color-scheme:light;--fondo:#d92b68;--hondo:#a8154a;--nota:#ffe45c;--tinta:#2b0f2e;--papel:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--papel);font:17px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:24px 16px 32px;display:grid;gap:22px}
+h1,h2,p,ol{margin:0;padding:0}
+h1{font:400 36px/1.1 'Permanent Marker',cursive}
+h2{font-size:22px;line-height:1.2;font-weight:800}
+.total{background:var(--nota);color:var(--tinta);padding:22px 16px 18px;text-align:center;transform:rotate(-1.5deg)}
+.total b{display:block;font:400 76px/1 'Permanent Marker',cursive;font-variant-numeric:tabular-nums}
+section{display:grid;gap:14px}.grupo{display:grid;gap:22px}
+ol{list-style:none;display:grid;gap:12px}
+li div{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+li span:last-child{font-variant-numeric:tabular-nums}
+.barra{height:12px;margin-top:4px;background:var(--hondo);border-radius:3px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--nota)}
+a{color:inherit;font-weight:600;text-underline-offset:4px;display:inline-block;padding:10px 0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>¿A qué se juega más?</h1>
+<p id="estado" role="status">Buscando los números…</p>
+<div id="datos" hidden>
+</div>
+<p><a href="./">Ir a jugar</a></p>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const n = x => x.toLocaleString('es-AR');
+const veces = x => `${n(x)} ${x === 1 ? 'partida' : 'partidas'}`;
+try {
+  const r = await fetch('ranking.json', { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  const usadas = d.categorias.filter(c => c.partidas), resto = d.categorias.filter(c => !c.partidas);
+  const tope = usadas[0]?.partidas;
+  $('datos').innerHTML = `<div class="grupo">
+    <div class="total"><b>${n(d.partidas)}</b>${d.partidas === 1 ? 'partida empezada' : 'partidas empezadas'}</div>
+    <p>${n(d.local)} con un solo celular y ${n(d.virtual)} en salas virtuales.</p>
+    ${usadas.length ? `<section><h2>Categorías más jugadas</h2><ol>${usadas.map(c => `<li><div><span>${c.nombre}</span><span>${veces(c.partidas)}</span></div><div class="barra"><i style="width:${c.partidas / tope * 100}%"></i></div></li>`).join('')}</ol></section>` : ''}
+    ${resto.length ? `<section><h2>Todavía sin jugar</h2><p>${resto.map(c => c.nombre).join(', ')}.</p></section>` : ''}
+  </div>`;
+  $('datos').hidden = false;
+  $('estado').textContent = 'Se cuenta cada partida que empieza. No se guardan nombres ni preguntas.';
+} catch {
+  $('estado').textContent = 'No se pudieron leer los números. Volvé a cargar la página en un minuto.';
+}
+</script>
+</body>
+</html>

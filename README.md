@@ -25,7 +25,9 @@ npm test
 | `publico/app.js` | Pantallas, partida local y conexión con la sala |
 | `publico/voz.js` | Dictado: reintentos, avisos y elección de lo que mejor se entiende |
 | `publico/index.html` | Página y estilos |
+| `publico/ranking.html` | Partidas empezadas y categorías más jugadas, en `/ranking` |
 | `servidor.js` | Sirve la web y maneja las salas |
+| `contador.js` | Cuenta partidas y categorías |
 | `pruebas/` | Pruebas de las reglas y del servidor |
 
 ## Reglas
@@ -46,6 +48,12 @@ npm test
 Está en Render, con plan gratuito: https://en-la-frente.onrender.com. Se creó como Web Service desde la dirección pública del repo, así que los cambios no se publican solos: después de subirlos, en Render hay que tocar Manual Deploy > Deploy latest commit. Ese plan se duerme a los 15 minutos sin uso y tarda cerca de un minuto en despertar. Las partidas están en memoria: si el servidor se reinicia, se pierden.
 
 Si la web se publica aparte (GitHub Pages, por ejemplo), poner la dirección del servidor en `window.SERVIDOR`, en `publico/index.html`.
+
+## Contador
+
+Suma uno cada vez que empieza una partida, con su modo y su categoría. No guarda nombres, preguntas ni direcciones. Las partidas locales sin internet no se cuentan.
+
+En Render los totales se guardan en [Abacus](https://github.com/JasonLovesDoggo/abacus), un contador público y abierto, porque el plan gratuito borra el disco. Como cualquiera puede sumar, el número es orientativo. En la compu se cuenta en memoria.
 
 ## Licencia
 
