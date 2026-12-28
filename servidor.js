@@ -99,9 +99,9 @@ export function crearServidor() {
         if (ses.ws) { ses.ws.sala = null; enviar(ses.ws, { t: 'afuera', texto: 'Te sacaron de la sala.' }); }
       }
     },
-    elegir: (s, id, m) => juego.elegir(s.partida, id, m.numero),
+    elegir: (s, id, m) => juego.elegir(s.partida, id, m.valor),
     preguntar: (s, id, m) => juego.preguntar(s.partida, id, m.texto),
-    arriesgar: (s, id, m) => juego.arriesgar(s.partida, id, m.numero),
+    arriesgar: (s, id, m) => juego.arriesgar(s.partida, id, m.valor),
     votar: (s, id, m) => juego.votar(s.partida, id, m.voto),
     cerrar: (s, id) => juego.cerrarVotos(s.partida, id),
     saltar: (s, id) => juego.saltar(s.partida, id),

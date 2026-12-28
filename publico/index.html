@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>En la frente</title>
-<meta name="claude:search" content="Juego para grupos: cada jugador tiene un número en la frente que ven todos menos él, y lo adivina con preguntas de sí o no. Se juega pasando un solo celular o en una sala con código. Fondo frambuesa con papelitos amarillos escritos con marcador. Parecido a Quién soy o al juego del papelito en la frente.">
+<meta name="claude:search" content="Juego para grupos: cada jugador tiene un papelito en la frente que ven todos menos él, y lo adivina con preguntas de sí o no. Hay números, personajes históricos, futbolistas, bandas, dólares y mazo propio. Se juega pasando un solo celular o en una sala con código. Fondo frambuesa con papelitos amarillos escritos con marcador. Parecido a Quién soy o al juego del papelito en la frente.">
 <meta name="theme-color" content="#d92b68">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png">
@@ -84,6 +84,16 @@ details ol,details ul{padding-left:22px;display:grid;gap:6px;font-size:16px}
 .historial li:first-child{border:0}
 .historial span{overflow-wrap:anywhere}
 .historial b{flex:none}.vsi{color:var(--si)}.vno{color:var(--hondo)}
+.tira.montos{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tira.montos button{aspect-ratio:auto;min-height:44px;font-size:16px}
+.opciones.temas button{flex:1 1 40%}
+.ficha{font-size:16px;line-height:1.4}
+form>label{margin-bottom:6px}
+.mic{flex:none;width:56px;padding:0;display:grid;place-items:center;background:var(--nota)}
+.mic.oyendo{background:var(--fondo);color:#fff;animation:late 1.1s ease-in-out infinite}
+@keyframes late{50%{box-shadow:0 0 0 8px #d92b6833}}
+.mesa.texto li{width:104px}.papelito.texto{font-size:15px;line-height:1.1;padding:4px;text-align:center;overflow-wrap:anywhere;align-content:center}
+.podio.texto li{grid-template-columns:108px 1fr}.podio .papelito.texto,.mesa .papelito.texto{font-size:15px}
+.carta .numero.texto{font-size:min(15vw,76px);line-height:1.05;overflow-wrap:anywhere}.carta .ficha{text-align:center;font-size:18px}
 .sabido ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;max-height:176px;overflow-y:auto}
 .sabido li{background:var(--suave);border-radius:8px;padding:6px 10px;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 .banda{background:var(--tinta);border-radius:10px;padding:12px 14px;font-size:16px;overflow-wrap:anywhere}

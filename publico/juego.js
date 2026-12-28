@@ -1,5 +1,7 @@
 // Reglas del juego. Lo usan el servidor (modo Virtual) y el navegador (modo Local).
 
+import { TEMAS, MONTOS, DE_RESERVA, coincide, buscar, dolares } from './mazos.js';
+
 export const MAX_JUGADORES = 10;
 export const RANGOS = [20, 50, 100];
 // Cuanto dura el turno: una sola pregunta, sea cual sea la respuesta, o hasta adivinar el numero.
@@ -78,7 +80,8 @@ export function cumple(regla, n) {
 }
 
 // Numeros que siguen siendo posibles segun lo que ya contestaron.
-export function posibles(max, historial) {
+export function posibles(max, historial, tema = 'numeros') {
+  if (tema === 'dolares') return MONTOS;
   const lista = [];
   for (let n = 1; n <= max; n++) {
     if (historial.every(h => !h.regla || h.r === 'nose' || cumple(h.regla, n) === (h.r === 'si'))) lista.push(n);
@@ -91,12 +94,14 @@ export function posibles(max, historial) {
 export class Aviso extends Error {}
 const exigir = (ok, mensaje) => { if (!ok) throw new Aviso(mensaje); };
 
+const limpiar = (texto, largo) => String(texto ?? '').replace(/\s+/g, ' ').trim().slice(0, largo);
+
 function azar(n) {
   return crypto.getRandomValues(new Uint32Array(1))[0] % n;
 }
 
 export function nuevaPartida() {
-  return { fase: 'sala', max: 100, modo: 'azar', ritmo: 'una', jugadores: [], turno: 0, arranca: 0, pregunta: null, votos: {}, ultimo: null, movida: 0 };
+  return { fase: 'sala', tema: 'numeros', usadas: [], max: 100, modo: 'azar', ritmo: 'una', jugadores: [], turno: 0, arranca: 0, pregunta: null, votos: {}, ultimo: null, movida: 0 };
 }
 
 export function agregar(p, id, nombre) {
@@ -123,10 +128,16 @@ export function quitar(p, id) {
   }
 }
 
-export function configurar(p, { max, modo, ritmo }) {
+export function configurar(p, { tema, max, modo, ritmo }) {
   exigir(p.fase === 'sala', 'La partida ya empezó.');
+  if (typeof tema === 'string' && Object.hasOwn(TEMAS, tema) && tema !== p.tema) {
+    // En el mazo propio siempre escriben los jugadores.
+    if (tema === 'propio') p.modo = 'elegir';
+    else if (p.tema === 'propio') p.modo = 'azar';
+    p.tema = tema;
+  }
   if (RANGOS.includes(max)) p.max = max;
-  if (modo === 'azar' || modo === 'elegir') p.modo = modo;
+  if ((modo === 'azar' && p.tema !== 'propio') || modo === 'elegir') p.modo = modo;
   if (RITMOS.includes(ritmo)) p.ritmo = ritmo;
 }
 
@@ -146,11 +157,39 @@ export function destino(p, id) {
   return p.jugadores[(i + 1) % p.jugadores.length];
 }
 
-export function elegir(p, id, numero) {
-  exigir(p.fase === 'elegir', 'Ya están repartidos los números.');
-  exigir(Number.isInteger(numero) && numero >= 1 && numero <= p.max, `Elegí un número del 1 al ${p.max}.`);
-  destino(p, id).carta = numero;
+export function elegir(p, id, valor) {
+  exigir(p.fase === 'elegir', 'Ya están repartidas las cartas.');
+  destino(p, id).carta = TEMAS[p.tema].tipo === 'texto' ? nombreElegido(p, valor) : valorPosible(p, valor);
   completarCartas(p, true);
+}
+
+function valorPosible(p, n) {
+  if (p.tema === 'dolares') exigir(MONTOS.includes(n), 'Elegí uno de los montos de la lista.');
+  else exigir(Number.isInteger(n) && n >= 1 && n <= p.max, `Elegí un número del 1 al ${p.max}.`);
+  return n;
+}
+
+function nombreElegido(p, texto) {
+  const limpio = limpiar(texto, 32);
+  exigir(limpio.length >= 2, 'Escribí un nombre.');
+  return buscar(p.tema, limpio) ?? limpio;
+}
+
+// Saca una carta que nadie tenga. Los nombres no se repiten entre partidas hasta que se acaba el mazo.
+function sortear(p) {
+  const tomadas = new Set(p.jugadores.map(j => j.carta));
+  if (p.tema === 'numeros') {
+    let n;
+    do n = 1 + azar(p.max); while (tomadas.has(n));
+    return n;
+  }
+  const todas = p.tema === 'dolares' ? MONTOS : (p.tema === 'propio' ? DE_RESERVA : TEMAS[p.tema].mazo).map(c => c.nombre);
+  const libres = todas.filter(c => !tomadas.has(c));
+  let nuevas = libres.filter(c => !p.usadas.includes(c));
+  if (!nuevas.length || p.tema === 'dolares') nuevas = libres;
+  const carta = nuevas[azar(nuevas.length)];
+  if (p.tema !== 'dolares') p.usadas = [...p.usadas, carta].slice(-60);
+  return carta;
 }
 
 // Reparte al azar. Con soloAusentes, solo cubre a quienes se fueron o se desconectaron.
@@ -158,10 +197,7 @@ export function completarCartas(p, soloAusentes = false) {
   if (p.fase !== 'elegir') return;
   for (const j of p.jugadores) {
     if (destino(p, j.id).carta !== null || (soloAusentes && !j.fuera)) continue;
-    const usados = new Set(p.jugadores.map(x => x.carta));
-    let n;
-    do n = 1 + azar(p.max); while (usados.has(n));
-    destino(p, j.id).carta = n;
+    destino(p, j.id).carta = sortear(p);
   }
   if (p.jugadores.every(j => j.carta !== null)) {
     p.fase = 'turno';
@@ -192,21 +228,49 @@ function exigirTurno(p, id) {
 }
 
 export function preguntar(p, id, texto) {
-  exigirTurno(p, id);
-  const limpio = String(texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const j = exigirTurno(p, id);
+  const limpio = limpiar(texto, 120);
   exigir(limpio, 'Escribí una pregunta.');
-  const regla = interpretar(limpio);
-  if (regla?.t === 'igual') return arriesgar(p, id, regla.a);
+  let regla = null;
+  if (TEMAS[p.tema].tipo === 'texto') {
+    // "¿Soy Messi?" con el nombre justo cuenta como arriesgar.
+    const nombre = limpio.replace(/[¿?¡!]/g, '').trim().replace(/^(?:soy|es|fui|fue|era|sera|será) /i, '');
+    if (coincide(p.tema, j.carta, nombre)) return arriesgar(p, id, nombre);
+  } else {
+    regla = interpretar(limpio);
+    if (regla?.t === 'igual') return arriesgar(p, id, regla.a);
+    exigir(p.tema !== 'dolares' || !regla, 'Acá no valen preguntas sobre el número. Preguntá qué podrías comprar o tener.');
+  }
   p.pregunta = { texto: limpio, regla };
   p.votos = {};
   p.fase = 'voto';
 }
 
-export function arriesgar(p, id, numero) {
+export function arriesgar(p, id, valor) {
   const j = exigirTurno(p, id);
-  exigir(Number.isInteger(numero) && numero >= 1 && numero <= p.max, `Arriesgá un número del 1 al ${p.max}.`);
-  const acierto = numero === j.carta;
-  anotar(p, j, { texto: `¿Es el ${numero}?`, regla: { t: 'igual', a: numero }, r: acierto ? 'si' : 'no', arriesgo: true });
+  if (TEMAS[p.tema].tipo !== 'texto') {
+    const n = valorPosible(p, valor);
+    const texto = p.tema === 'dolares' ? `¿Son ${dolares(n)}?` : `¿Es el ${n}?`;
+    const acierto = n === j.carta;
+    anotar(p, j, { texto, regla: { t: 'igual', a: n }, r: acierto ? 'si' : 'no', arriesgo: true });
+    return cerrarArriesgo(p, j, acierto);
+  }
+  const nombre = limpiar(valor, 40);
+  exigir(nombre, 'Escribí a quién querés arriesgar.');
+  const acierto = coincide(p.tema, j.carta, nombre, true);
+  const otro = buscar(p.tema, nombre);
+  if (!acierto && !otro) {
+    // La app no reconoce el nombre (un apodo, un error de dictado): deciden los demas.
+    p.pregunta = { texto: `¿Es ${nombre}?`, regla: null, arriesgo: true };
+    p.votos = {};
+    p.fase = 'voto';
+    return;
+  }
+  anotar(p, j, { texto: `¿Es ${acierto ? j.carta : otro}?`, regla: null, r: acierto ? 'si' : 'no', arriesgo: true });
+  cerrarArriesgo(p, j, acierto);
+}
+
+function cerrarArriesgo(p, j, acierto) {
   if (acierto) ubicar(p, j);
   if (termino(p)) terminar(p);
   else if (acierto || p.ritmo !== 'adivinar') pasar(p);
@@ -252,14 +316,15 @@ function resolver(p) {
   const si = votos.filter(v => v === 'si').length;
   const no = votos.filter(v => v === 'no').length;
   const dijeron = si > no ? 'si' : no > si ? 'no' : 'nose';
-  const { texto, regla } = p.pregunta;
+  const { texto, regla, arriesgo = false } = p.pregunta;
   // Si la app entiende la pregunta, manda la cuenta y no un dedo equivocado.
-  const r = regla ? (cumple(regla, j.carta) ? 'si' : 'no') : dijeron;
-  anotar(p, j, { texto, regla, r, corregida: r !== dijeron });
+  const r = regla ? (cumple(regla, j.carta) ? 'si' : 'no') : arriesgo && dijeron !== 'si' ? 'no' : dijeron;
+  anotar(p, j, { texto, regla, r, corregida: Boolean(regla) && r !== dijeron, arriesgo });
   p.pregunta = null;
   p.votos = {};
   p.fase = 'turno';
-  if (p.ritmo === 'una') pasar(p);
+  if (arriesgo) cerrarArriesgo(p, j, r === 'si');
+  else if (p.ritmo === 'una') pasar(p);
 }
 
 function anotar(p, j, entrada) {
@@ -301,7 +366,7 @@ export function volverASala(p) {
 export function vista(p, id) {
   const repartidas = p.fase !== 'elegir' && p.fase !== 'sala';
   return {
-    yo: id, fase: p.fase, max: p.max, modo: p.modo, ritmo: p.ritmo, ultimo: p.ultimo, movida: p.movida,
+    yo: id, fase: p.fase, tema: p.tema, max: p.max, modo: p.modo, ritmo: p.ritmo, ultimo: p.ultimo, movida: p.movida,
     turno: p.jugadores[p.turno]?.id ?? null,
     pregunta: p.pregunta,
     votaron: Object.keys(p.votos),

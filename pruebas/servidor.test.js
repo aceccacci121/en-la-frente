@@ -47,9 +47,9 @@ test('partida virtual completa, sin filtrar la carta propia, con reconexion', as
   await beto.hasta(m => m.fase === 'voto'); beto.mandar({ t: 'votar', voto: 'si' });
   await ana2.hasta(m => m.ultimo?.r === 'si');
   for (const crudo of [...ana.crudos, ...ana2.crudos]) { const m = JSON.parse(crudo); if (m.t === 'estado') assert.equal(suya(m), null); }
-  beto.mandar({ t: 'arriesgar', numero: (ajena(a) % 100) + 1 });
+  beto.mandar({ t: 'arriesgar', valor: (ajena(a) % 100) + 1 });
   await ana2.hasta(m => m.fase === 'turno' && m.turno === m.yo);
-  ana2.mandar({ t: 'arriesgar', numero: ajena(b) });
+  ana2.mandar({ t: 'arriesgar', valor: ajena(b) });
   const fin = await ana2.hasta(m => m.fase === 'fin');
   assert.equal(fin.jugadores[0].puesto, 1); assert.equal(suya(fin), ajena(b));
 });

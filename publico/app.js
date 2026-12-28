@@ -1,4 +1,5 @@
 import * as J from './juego.js';
+import { TEMAS, MONTOS, ficha, dolares } from './mazos.js';
 
 const app = document.getElementById('app');
 const avisoEl = document.getElementById('aviso');
@@ -19,10 +20,12 @@ let local = memoria.leer('local') ?? { partida: J.nuevaPartida(), paso: 'nota' }
 local.partida = { ...J.nuevaPartida(), ...local.partida };
 if (!J.RITMOS.includes(local.partida.ritmo)) local.partida.ritmo = 'una'; // partidas guardadas con una version anterior
 let red = null;               // ultimo estado que mando el servidor
-let campos = { nombre: memoria.leer('nombre') ?? '', codigo: '', pregunta: '', numero: '' };
+let campos = { nombre: memoria.leer('nombre') ?? '', codigo: '', pregunta: '', numero: '', arriesgo: '' };
 let sel = null;               // numero tocado en la tira
 let tachados = memoria.leer('tachados') ?? {}; // tachados a mano, por jugador
 let confirmaSalir = false;
+const Voz = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+let oido = null, oyendo = null; // dictado en curso y campo que se esta llenando
 
 const p = () => local.partida;
 const guardarLocal = () => memoria.guardar('local', local);
@@ -34,7 +37,7 @@ function avisar(texto) {
   relojAviso = setTimeout(() => { avisoEl.textContent = ''; }, 3500);
 }
 
-function nuevoTurno() { campos.pregunta = ''; campos.numero = ''; sel = null; confirmaSalir = false; }
+function nuevoTurno() { campos.pregunta = ''; campos.numero = ''; campos.arriesgo = ''; callar(); sel = null; confirmaSalir = false; }
 
 // ---------- Piezas ----------
 const campo = (id, extra) => `<input id="${id}" data-campo="${id}" autocomplete="off" ${extra}>`;
@@ -42,15 +45,17 @@ const boton = (accion, texto, clase = '', valor = '') => `<button data-a="${acci
 
 function tira(v) {
   const yo = v.jugadores.find(j => j.id === v.yo);
-  const quedan = new Set(J.posibles(v.max, yo.historial));
+  const plata = v.tema === 'dolares';
+  const quedan = new Set(J.posibles(v.max, yo.historial, v.tema));
+  const todos = plata ? MONTOS : Array.from({ length: v.max }, (_, i) => i + 1);
   const mios = tachados[v.yo] ?? [];
   const libres = [...quedan].filter(n => !mios.includes(n)).length;
-  return `<h3>${libres === 1 ? 'Queda 1 número posible' : `Quedan ${libres} números posibles`}</h3><div class="tira" role="group" aria-label="Números posibles">${Array.from({ length: v.max }, (_, i) => {
-    const n = i + 1, no = !quedan.has(n) || mios.includes(n);
-    return `<button data-a="tocar" data-v="${n}" class="${no ? 'no' : ''} ${sel === n ? 'sel' : ''}" aria-label="${n}${no ? ', tachado' : ''}" aria-pressed="${sel === n}">${n}</button>`;
+  return `<h3>${libres === 1 ? `Queda 1 ${plata ? 'monto' : 'número'} posible` : `Quedan ${libres} ${plata ? 'montos' : 'números'} posibles`}</h3><div class="tira ${plata ? 'montos' : ''}" role="group">${todos.map(n => {
+    const no = !quedan.has(n) || mios.includes(n);
+    return `<button data-a="tocar" data-v="${n}" class="${no ? 'no' : ''} ${sel === n ? 'sel' : ''}" aria-label="${plata ? dolares(n) : n}${no ? ', tachado' : ''}" aria-pressed="${sel === n}">${plata ? dolares(n) : n}</button>`;
   }).join('')}</div>
-  ${sel ? `<div class="fila cae">${boton('arriesgar', `Arriesgar el ${sel}`, 'fuerte crece', sel)}${quedan.has(sel) ? boton('tachar', mios.includes(sel) ? 'Destachar' : 'Tachar', 'bnose', sel) : ''}</div>`
-    : '<small>Tocá un número para arriesgarlo o tacharlo.</small>'}`;
+  ${sel ? `<div class="fila cae">${boton('arriesgar', plata ? `Arriesgar ${dolares(sel)}` : `Arriesgar el ${sel}`, 'fuerte crece', sel)}${quedan.has(sel) ? boton('tachar', mios.includes(sel) ? 'Destachar' : 'Tachar', 'bnose', sel) : ''}${plata ? boton('tacharhasta', 'Tachar este y menores', 'bnose crece', sel) + boton('tachardesde', 'Tachar este y mayores', 'bnose crece', sel) : ''}</div>`
+    : `<small>Tocá un ${plata ? 'monto' : 'número'} para arriesgarlo o tacharlo.</small>`}`;
 }
 
 // Lo que ya pregunto, siempre a la vista arriba de todo.
@@ -61,7 +66,18 @@ function historial(lista, vacio) {
   return `<ul class="historial">${[...lista].reverse().map(h => `<li><span>${esc(h.texto)}</span><b class="v${h.r}">${VOTO[h.r]}</b></li>`).join('')}</ul>`;
 }
 
-const SUGERENCIAS = ['¿Es mayor que ', '¿Está entre ', '¿Es par?', '¿Es múltiplo de ', '¿Termina en ', '¿Es primo?'];
+// Como se nombra la carta de otro jugador.
+function tiene(v, j) {
+  if (v.tema === 'numeros') return `${esc(j.nombre)} tiene el ${j.carta}`;
+  if (v.tema === 'dolares') return `${esc(j.nombre)} tiene ${dolares(j.carta)}`;
+  return `${esc(j.nombre)} ${v.tema === 'propio' ? 'tiene' : 'es'} ${esc(j.carta)}`;
+}
+const carta = (v, c) => (c === null ? '?' : v.tema === 'dolares' ? dolares(c) : esc(c));
+const chica = v => (v.tema === 'numeros' ? '' : 'texto');
+const laFicha = (v, c) => { const f = c === null ? '' : ficha(v.tema, c); return f ? `<p class="ficha">${esc(f)}</p>` : ''; };
+
+const MICROFONO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>';
+const conVoz = (id, extra) => `<div class="fila">${campo(id, extra)}${Voz ? `<button type="button" data-a="dictar" data-v="${id}" class="mic ${oyendo === id ? 'oyendo' : ''}" aria-label="Decirlo en voz alta" aria-pressed="${oyendo === id}">${MICROFONO}</button>` : ''}</div>`;
 
 // Pantalla de quien pregunta. No incluye nunca su carta: la vista del juego ya viene sin ella.
 function preguntar(v) {
@@ -69,30 +85,37 @@ function preguntar(v) {
   const solo = v.jugadores.filter(j => j.puesto === null && !j.fuera).length === 1;
   const aviso = v.ritmo === 'una' ? 'Hacé una pregunta y pasa el turno.' : 'Preguntá todo lo que quieras hasta adivinar.';
   return `<p>${aviso}</p>${sabido(yo.historial)}<section class="hoja">
-    <form data-form="preguntar"><label>Tu pregunta${campo('pregunta', 'maxlength="120" placeholder="¿Está entre el 1 y el 25?" enterkeyhint="send"')}</label></form>
-    <div class="sugerencias">${SUGERENCIAS.map(s => boton('sugerir', s.trim().replace(/([^?])$/, '$1…'), '', s)).join('')}</div>
+    <form data-form="preguntar"><label for="pregunta">Tu pregunta</label>${conVoz('pregunta', `maxlength="120" placeholder="${{ numeros: '¿Está entre el 1 y el 25?', dolares: '¿Me alcanza para una moto?' }[v.tema] ?? TEMAS[v.tema].sugerencias[0]}" enterkeyhint="send"`)}</form>
+    <div class="sugerencias">${TEMAS[v.tema].sugerencias.map(s => boton('sugerir', s.trim().replace(/([^?])$/, '$1…'), '', s)).join('')}</div>
     <p class="entendi" id="entendi"></p>
     ${boton('preguntar', 'Preguntar', 'fuerte')}
   </section>
-  <section class="hoja">${tira(v)}</section>
+  ${TEMAS[v.tema].tipo === 'texto' ? `<section class="hoja"><form data-form="arriesgar"><label for="arriesgo">¿Ya sabés ${v.tema === 'propio' ? 'qué es' : 'quién es'}? Arriesgá</label>${conVoz('arriesgo', 'maxlength="40" placeholder="Escribí el nombre" enterkeyhint="send"')}</form>${boton('arriesgar', 'Arriesgar', 'bnose')}</section>` : `<section class="hoja">${tira(v)}</section>`}
   ${solo ? '' : boton('saltar', 'Pasar el turno', 'chato')}`;
 }
 
 function entendido() {
   const el = document.getElementById('entendi');
   if (!el) return;
-  const t = campos.pregunta.trim(), r = t && J.interpretar(t);
+  const v = enRed() ? red : p();
+  const t = v.tema === 'numeros' ? campos.pregunta.trim() : '', r = t && J.interpretar(t);
   el.textContent = !t || /[^?\d]$/.test(t) && !r ? '' : !r ? 'Esta la contestan ustedes. Tachá los números a mano.'
-    : r.t === 'igual' ? `Esto es arriesgar el ${r.a}: si fallás, ${(enRed() ? red : p()).ritmo === 'adivinar' ? 'suma un intento' : 'pasa el turno'}.`
+    : r.t === 'igual' ? `Esto es arriesgar el ${r.a}: si fallás, ${v.ritmo === 'adivinar' ? 'suma un intento' : 'pasa el turno'}.`
     : r.t === 'entre' ? `Cuenta también el ${r.a} y el ${r.b}. Se tachan solos.` : 'Con la respuesta, los números se tachan solos.';
 }
 
+const AYUDA = {
+  dolares: 'Te toca un monto en dólares. Preguntá qué podrías comprar o tener con esa plata.',
+  propio: 'Cada uno le escribe al siguiente lo que quiera: un amigo, un objeto, un chiste interno.',
+};
 const RITMO = { una: '1 pregunta', adivinar: 'Hasta adivinar' };
 function ajustes(v) {
-  return `<fieldset class="opciones"><legend>Números</legend>${J.RANGOS.map(n => `<button data-a="max" data-v="${n}" aria-pressed="${v.max === n}">1 al ${n}</button>`).join('')}</fieldset>
-  <fieldset class="opciones"><legend>Quién los reparte</legend>
+  return `<fieldset class="opciones temas"><legend>Categoría</legend>${Object.entries(TEMAS).map(([k, t]) => `<button data-a="tema" data-v="${k}" aria-pressed="${v.tema === k}">${t.nombre}</button>`).join('')}</fieldset>
+  ${AYUDA[v.tema] ? `<small>${AYUDA[v.tema]}</small>` : ''}
+  ${v.tema === 'numeros' ? `<fieldset class="opciones"><legend>Números</legend>${J.RANGOS.map(n => `<button data-a="max" data-v="${n}" aria-pressed="${v.max === n}">1 al ${n}</button>`).join('')}</fieldset>` : ''}
+  ${v.tema === 'propio' ? '' : `<fieldset class="opciones"><legend>Quién reparte</legend>
     <button data-a="modo" data-v="azar" aria-pressed="${v.modo === 'azar'}">Al azar</button>
-    <button data-a="modo" data-v="elegir" aria-pressed="${v.modo === 'elegir'}">Elegimos nosotros</button></fieldset>
+    <button data-a="modo" data-v="elegir" aria-pressed="${v.modo === 'elegir'}">Elegimos nosotros</button></fieldset>`}
   <fieldset class="opciones"><legend>Cada turno dura</legend>${J.RITMOS.map(r => `<button data-a="ritmo" data-v="${r}" aria-pressed="${v.ritmo === r}">${RITMO[r]}</button>`).join('')}</fieldset>
   <small>${v.ritmo === 'adivinar' ? 'Juegan todos y gana quien adivina con menos intentos.' : 'Gana quien adivina primero.'}</small>`;
 }
@@ -108,10 +131,16 @@ function final(v, puedeSeguir) {
   const ganan = orden.filter(j => j.puesto === 1).map(j => esc(j.nombre));
   const titulo = !ganan.length ? 'Fin de la partida' : ganan.length === 1 ? `Ganó ${ganan[0]}` : `Empate: ${ganan.join(' y ')}`;
   return `<h1>${titulo}</h1>
-  <section class="hoja"><ol class="podio">${orden.map(j => `<li><div class="papelito">${j.carta ?? '?'}</div><div><strong>${esc(j.nombre)}</strong>
+  <section class="hoja"><ol class="podio ${chica(v)}">${orden.map(j => `<li><div class="papelito ${chica(v)}">${carta(v, j.carta)}</div><div><strong>${esc(j.nombre)}</strong>
     <small>${j.puesto ? `Adivinó en ${j.historial.length} ${j.historial.length === 1 ? 'intento' : 'intentos'}` : j.fuera ? 'Se fue' : 'No llegó a adivinar'}</small>
     ${j.historial.length ? `<details><summary>Ver preguntas</summary>${historial(j.historial)}</details>` : ''}</div></li>`).join('')}</ol></section>
   <div class="abajo">${puedeSeguir ? boton('otra', 'Jugar otra', 'nota') : '<p>Quien maneja la sala puede armar otra partida.</p>'}${boton('salir', 'Salir', 'chato')}</div>`;
+}
+
+function formElegir(v) {
+  if (v.tema === 'dolares') return `<section class="hoja"><div class="tira montos">${MONTOS.map(n => boton('elegir', dolares(n), '', n)).join('')}</div></section>`;
+  const dato = v.tema === 'numeros' ? ['Número del 1 al ' + v.max, 'inputmode="numeric" maxlength="3"'] : ['Nombre', 'maxlength="32"'];
+  return `<form data-form="elegir" class="hoja"><label>${dato[0]}${campo('numero', dato[1])}</label><button class="fuerte">Listo</button></form>`;
 }
 
 // ---------- Pantallas ----------
@@ -130,13 +159,13 @@ const DIBUJO = `<svg viewBox="0 0 400 260" role="img" aria-label="Una persona co
   <path d="M182 180q20-8 34 3" stroke="#2b0f2e" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
 
 const PANTALLAS = {
-  inicio: () => `<header><h1>En la frente</h1><p>Todos ven tu número menos vos. Preguntá hasta adivinarlo.</p></header>${DIBUJO}
+  inicio: () => `<header><h1>En la frente</h1><p>Todos ven tu papelito menos vos. Preguntá hasta adivinarlo.</p></header>${DIBUJO}
     <div class="modos">
       ${p().fase !== 'sala' && p().fase !== 'fin' ? boton('seguir', 'Seguir la partida<span>Quedó una partida local sin terminar</span>') : ''}
       ${boton('local', 'Local<span>Un solo celular que se van pasando</span>', 'nota')}
       ${boton('virtual', 'Virtual<span>Cada uno en su teléfono, con un código de sala</span>')}
       <details><summary>Cómo se juega</summary><ol>
-        <li>Cada jugador tiene un número. Lo ven todos menos él.</li><li>En tu turno hacés una pregunta de sí o no.</li>
+        <li>Elijan una categoría: números, personajes, futbolistas, bandas, dólares o un mazo propio.</li><li>Cada jugador tiene un papelito. Lo ven todos menos él.</li><li>En tu turno hacés una pregunta de sí o no.</li>
         <li>Te contesten lo que te contesten, le toca al siguiente.</li><li>La app te guarda tus preguntas y las respuestas para tu próximo turno.</li><li>En tu turno también podés arriesgar. Gana quien adivina primero.</li></ol></details>
     </div>`,
 
@@ -154,8 +183,8 @@ const PANTALLAS = {
     if (x.fase === 'elegir') {
       const quien = x.jugadores.find(j => J.destino(x, j.id).carta === null);
       const para = J.destino(x, quien.id);
-      return `<h2>${esc(quien.nombre)}, elegile un número a ${esc(para.nombre)}</h2><p>${esc(para.nombre)} no puede mirar la pantalla.</p>
-        <form data-form="elegir" class="hoja"><label>Número del 1 al ${x.max}${campo('numero', 'inputmode="numeric" maxlength="3"')}</label><button class="fuerte">Listo</button></form>
+      return `<h2>${esc(quien.nombre)}, elegile ${TEMAS[x.tema].elegi} a ${esc(para.nombre)}</h2><p>${esc(para.nombre)} no puede mirar la pantalla.</p>
+        ${formElegir(x)}
         <div class="abajo">${salir()}</div>`;
     }
     if (local.paso === 'resultado') {
@@ -167,10 +196,10 @@ const PANTALLAS = {
           : `<p>Pasale el celular a <strong>${esc(x.jugadores[x.turno].nombre)}</strong>.</p>${boton('nota', `Soy ${esc(x.jugadores[x.turno].nombre)}`, 'nota')}`}</div>`;
     }
     const actual = x.jugadores[x.turno];
-    if (x.fase === 'voto' && local.paso === 'carta') return `<h2>${esc(x.pregunta.texto)}</h2><p class="numero">${actual.carta}</p>${respuestas(null)}`;
+    if (x.fase === 'voto' && local.paso === 'carta') return `<h2>${esc(x.pregunta.texto)}</h2><div class="numero ${chica(x)}">${carta(x, actual.carta)}</div>${laFicha(x, actual.carta)}${respuestas(null)}`;
     if (x.fase === 'voto') return `<div class="crece medio abajo" style="align-content:center"><h2>${esc(actual.nombre)}, ponete el celular en la frente</h2>
         <p>Con la pantalla hacia los demás. Preguntá en voz alta: ${esc(x.pregunta.texto)}</p></div>
-        <div class="abajo"><p>Los demás tocan acá cuando ${esc(actual.nombre)} ya no pueda ver.</p>${boton('mostrar', 'Mostrar el número', 'nota')}</div>`;
+        <div class="abajo"><p>Los demás tocan acá cuando ${esc(actual.nombre)} ya no pueda ver.</p>${boton('mostrar', 'Mostrar el papelito', 'nota')}</div>`;
     return `<h2>Turno de ${esc(actual.nombre)}</h2>${preguntar(J.vista(x, actual.id))}${salir()}`;
   },
 
@@ -190,22 +219,22 @@ const PANTALLAS = {
       return `<h2>Pasales este código a tus amigos</h2><div class="papelito codigo" aria-label="Código ${v.sala.split('').join(' ')}">${v.sala}</div>
         <div class="fila"><div class="qr" role="img" aria-label="Código QR para entrar a la sala">${qr(link)}</div><div class="crece">${boton('compartir', 'Compartir link', '', link)}</div></div>
         <section class="hoja"><h3>${v.jugadores.length === 1 ? 'Por ahora estás solo en la sala' : `Son ${v.jugadores.length} en la sala`}</h3><ul class="lista">${v.jugadores.map(j => `<li>${esc(j.nombre)}${j.id === v.yo ? ' (vos)' : ''}${j.conectado ? '' : ' (sin conexión)'}${jefe && j.id !== v.yo ? boton('sacar', 'Sacar', 'chato', j.id) : ''}</li>`).join('')}</ul></section>
-        ${jefe ? `<section class="hoja">${ajustes(v)}</section>` : `<p>Números del 1 al ${v.max}, ${v.modo === 'azar' ? 'repartidos al azar' : 'elegidos entre ustedes'}. Cada turno: ${RITMO[v.ritmo].toLowerCase()}.</p>`}
+        ${jefe ? `<section class="hoja">${ajustes(v)}</section>` : `<p>Categoría: ${TEMAS[v.tema].nombre}${v.tema === 'numeros' ? `, del 1 al ${v.max}` : ''}, ${v.modo === 'azar' ? 'al azar' : 'eligen ustedes'}. Cada turno: ${RITMO[v.ritmo].toLowerCase()}.</p>`}
         <div class="abajo">${jefe ? `<button data-a="empezar" class="nota" ${v.jugadores.length < 2 ? 'disabled' : ''}>Empezar</button>` : '<p>Empieza cuando lo decida quien maneja la sala.</p>'}${boton('salir', 'Salir de la sala', 'chato')}</div>`;
     }
     if (v.fase === 'elegir') return v.yaElegi
       ? `<h2>Esperando a que los demás elijan</h2>${jefe ? `<p>Si alguien no contesta, podés repartir al azar los que faltan.</p>${boton('completar', 'Repartir los que faltan', 'nota')}` : ''}<div class="abajo">${salir()}</div>`
-      : `<h2>Elegile un número a ${esc(v.leElijoA)}</h2><form data-form="elegir" class="hoja"><label>Número del 1 al ${v.max}${campo('numero', 'inputmode="numeric" maxlength="3"')}</label><button class="fuerte">Listo</button></form><div class="abajo">${salir()}</div>`;
+      : `<h2>Elegile ${TEMAS[v.tema].elegi} a ${esc(v.leElijoA)}</h2>${formElegir(v)}<div class="abajo">${salir()}</div>`;
 
     const yo = v.jugadores.find(j => j.id === v.yo), miTurno = v.turno === v.yo, u = v.ultimo;
-    const mesa = `<ul class="mesa">${v.jugadores.filter(j => !j.fuera).map(j => `<li class="${j.id === v.turno ? 'actual' : ''} ${j.conectado ? '' : 'ausente'}"><div class="papelito">${j.carta ?? '?'}</div>${j.id === v.yo ? 'Vos' : esc(j.nombre)}${j.puesto ? `<br>${v.ritmo === 'adivinar' ? `en ${j.historial.length}` : `${j.puesto}.º`}` : ''}${j.conectado ? '' : '<br>sin conexión'}</li>`).join('')}</ul>`;
+    const mesa = `<ul class="mesa ${chica(v)}">${v.jugadores.filter(j => !j.fuera).map(j => `<li class="${j.id === v.turno ? 'actual' : ''} ${j.conectado ? '' : 'ausente'}"><div class="papelito ${j.carta === null ? '' : chica(v)}">${carta(v, j.carta)}</div>${j.id === v.yo ? 'Vos' : esc(j.nombre)}${j.puesto ? `<br>${v.ritmo === 'adivinar' ? `en ${j.historial.length}` : `${j.puesto}.º`}` : ''}${j.conectado ? '' : '<br>sin conexión'}</li>`).join('')}</ul>`;
     const banda = u ? `<p class="banda">${u.id === v.yo ? 'Vos' : esc(u.nombre)}: ${esc(u.texto)} <strong>${VOTO[u.r]}</strong>${u.corregida ? ' (lo corrigió la app)' : ''}</p>` : '';
     let centro;
     if (v.fase === 'voto') {
       const faltan = v.jugadores.filter(j => j.conectado && j.id !== v.turno && !v.votaron.includes(j.id)).map(j => (j.id === v.yo ? 'vos' : esc(j.nombre)));
       centro = miTurno
         ? `<h2>${esc(v.pregunta.texto)}</h2><p>${faltan.length ? `Falta que contesten: ${faltan.join(', ')}.` : 'Esperando que alguien se conecte.'}</p>${v.votaron.length ? boton('cerrar', 'No esperar más', 'nota') : ''}`
-        : `<section class="hoja"><h3>${esc(actual.nombre)}, que tiene el ${actual.carta}, pregunta:</h3><h2>${esc(v.pregunta.texto)}</h2>${respuestas(v.miVoto)}${v.miVoto ? `<p>Falta: ${faltan.join(', ')}.</p>` : ''}</section>`;
+        : `<section class="hoja"><div><h3>${tiene(v, actual)} y ${v.pregunta.arriesgo ? 'arriesga' : 'pregunta'}:</h3>${laFicha(v, actual.carta)}</div><h2>${esc(v.pregunta.texto)}</h2>${respuestas(v.miVoto)}${v.miVoto ? `<p>Falta: ${faltan.join(', ')}.</p>` : ''}</section>`;
     } else centro = miTurno ? `<h2>Te toca preguntar</h2>${preguntar(v)}` : `<h2>${esc(actual.nombre)} está pensando su pregunta</h2>`;
     if (!miTurno && !actual.conectado) centro += boton('saltar', `Pasar el turno de ${esc(actual.nombre)}`);
     const notas = miTurno && v.fase === 'turno' ? '' : `<section class="hoja"><h3>Lo que ya preguntaste</h3>${historial(yo.historial, 'Todavía no preguntaste nada.')}</section>`;
@@ -237,7 +266,7 @@ function pintar(arriba = false) {
   entendido();
   if (arriba) scrollTo(0, 0);
 }
-function ir(a) { pantalla = a; confirmaSalir = false; pintar(true); }
+function ir(a) { callar(); pantalla = a; confirmaSalir = false; pintar(true); }
 
 // ---------- Conexion (modo Virtual) ----------
 const BASE = (window.SERVIDOR || location.origin).replace(/\/$/, '');
@@ -328,6 +357,41 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && sesionViva && pantalla === 'virtual' && ws?.readyState !== 1 && ws?.readyState !== 0) abrir();
 });
 
+// ---------- Voz ----------
+function callar() { oido?.abort(); oido = null; oyendo = null; }
+
+function dictar(id) {
+  if (oyendo === id) { oido.stop(); return; }
+  callar();
+  const este = oido = new Voz();
+  oyendo = id;
+  Object.assign(este, { lang: 'es-AR', interimResults: true, continuous: false });
+  este.onresult = e => {
+    if (oido !== este) return;
+    const dicho = [...e.results].map(r => r[0].transcript).join('').trim();
+    campos[id] = id === 'pregunta' ? `¿${dicho.replace(/[¿?.]/g, '').replace(/^./, c => c.toUpperCase())}?` : dicho.replace(/[.]$/, '');
+    const el = document.getElementById(id);
+    if (el) el.value = campos[id];
+    entendido();
+  };
+  este.onerror = e => {
+    if (oido !== este || e.error === 'aborted') return;
+    avisar({ 'not-allowed': 'Falta permiso para usar el micrófono. También podés dictar con el micrófono del teclado.', 'no-speech': 'No se escuchó nada. Tocá el micrófono y probá de nuevo.' }[e.error]
+      ?? 'La voz no anda en este navegador. Probá con el micrófono del teclado.');
+  };
+  este.onend = () => { if (oido === este) { oido = null; oyendo = null; pintar(); } };
+  try { este.start(); } catch { callar(); avisar('No se pudo usar el micrófono.'); }
+  pintar();
+}
+
+function tacharVarios(cumple) {
+  const id = idActual();
+  tachados[id] = [...new Set([...(tachados[id] ?? []), ...MONTOS.filter(cumple)])];
+  memoria.guardar('tachados', tachados);
+  sel = null;
+  pintar();
+}
+
 // ---------- Acciones ----------
 const enRed = () => pantalla === 'virtual';
 const idActual = () => (enRed() ? red.yo : p().jugadores[p().turno].id);
@@ -344,8 +408,8 @@ const acciones = {
   local() {
     if (p().fase === 'fin') J.volverASala(p());
     else if (p().fase !== 'sala') {
-      const { jugadores, max, modo, ritmo } = p();
-      local.partida = { ...J.nuevaPartida(), max, modo, ritmo };
+      const { jugadores, max, modo, ritmo, tema, usadas } = p();
+      local.partida = { ...J.nuevaPartida(), max, modo, ritmo, tema, usadas };
       for (const j of jugadores) J.agregar(local.partida, j.id, j.nombre);
     }
     campos.nombre = '';
@@ -360,6 +424,7 @@ const acciones = {
     document.getElementById('nombre').focus();
   },
   sacar(id) { jugada({ t: 'quitar', id }, () => J.quitar(p(), id)); },
+  tema(t) { jugada({ t: 'configurar', tema: t }, () => J.configurar(p(), { tema: t })); },
   max(n) { jugada({ t: 'configurar', max: +n }, () => J.configurar(p(), { max: +n })); },
   modo(m) { jugada({ t: 'configurar', modo: m }, () => J.configurar(p(), { modo: m })); },
   ritmo(r) { jugada({ t: 'configurar', ritmo: r }, () => J.configurar(p(), { ritmo: r })); },
@@ -370,11 +435,12 @@ const acciones = {
       nuevoTurno(); local.paso = 'nota'; pantalla = 'local';
     });
   },
-  elegir() {
-    const numero = /^\d+$/.test(campos.numero.trim()) ? +campos.numero : NaN;
-    if (enRed()) { mandar({ t: 'elegir', numero }); return; }
+  elegir(monto) {
+    const v = enRed() ? red : p();
+    const valor = v.tema === 'dolares' ? +monto : v.tema !== 'numeros' ? campos.numero : /^\d+$/.test(campos.numero.trim()) ? +campos.numero : 0;
+    if (enRed()) { mandar({ t: 'elegir', valor }); return; }
     const x = p(), quien = x.jugadores.find(j => J.destino(x, j.id).carta === null);
-    J.elegir(x, quien.id, numero);
+    J.elegir(x, quien.id, valor);
     campos.numero = '';
     guardarLocal(); pintar(true);
   },
@@ -399,8 +465,16 @@ const acciones = {
     memoria.guardar('tachados', tachados);
     sel = null; pintar();
   },
+  tacharhasta(n) { tacharVarios(m => m <= +n); },
+  tachardesde(n) { tacharVarios(m => m >= +n); },
+  dictar,
   arriesgar(n) {
-    jugada({ t: 'arriesgar', numero: +n }, () => { J.arriesgar(p(), idActual(), +n); local.paso = 'resultado'; nuevoTurno(); });
+    const valor = TEMAS[(enRed() ? red : p()).tema].tipo === 'texto' ? campos.arriesgo : +n;
+    jugada({ t: 'arriesgar', valor }, () => {
+      J.arriesgar(p(), idActual(), valor);
+      local.paso = p().fase === 'voto' ? 'tapa' : 'resultado';
+      nuevoTurno();
+    });
   },
   mostrar() { local.paso = 'carta'; guardarLocal(); pintar(true); },
   votar(voto) { jugada({ t: 'votar', voto }, () => { J.responder(p(), voto); local.paso = 'resultado'; }); },

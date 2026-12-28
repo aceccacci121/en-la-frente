@@ -1,6 +1,6 @@
 # En la frente
 
-Juego web para grupos. Cada jugador tiene un número que ven todos menos él, y lo adivina con preguntas de sí o no.
+Juego web para grupos. Cada jugador tiene un papelito que ven todos menos él, y lo adivina con preguntas de sí o no. Categorías: números, personajes históricos, futbolistas, bandas y cantantes, dólares y mazo propio.
 
 - **Local:** un solo celular que se van pasando. No necesita servidor.
 - **Virtual:** cada uno en su teléfono, en una sala con código. Necesita el servidor.
@@ -20,6 +20,7 @@ npm test
 | Archivo | Qué hace |
 |---|---|
 | `publico/juego.js` | Reglas y lector de preguntas. Lo usan los dos modos |
+| `publico/mazos.js` | Categorías y cartas. Para sumar una, agregar un renglón |
 | `publico/app.js` | Pantallas, partida local y conexión con la sala |
 | `publico/index.html` | Página y estilos |
 | `servidor.js` | Sirve la web y maneja las salas |
@@ -32,7 +33,10 @@ npm test
 - Las preguntas de cada uno, con sus respuestas, quedan a la vista.
 - Si la app entiende la pregunta (mayor, menor, entre, par, primo, múltiplo, termina en...), hace la cuenta, corrige una respuesta equivocada y tacha los números. Las demás las decide la mayoría.
 - "¿Es el 50?" cuenta como arriesgar.
-- El servidor nunca le manda a un jugador su propio número hasta que lo adivina o termina la partida.
+- En dólares no valen preguntas sobre el número: se pregunta qué se puede comprar o tener.
+- Al arriesgar un nombre, la app perdona errores chicos. Si no lo reconoce, deciden los demás.
+- El micrófono usa el dictado del navegador. Donde no existe, el botón no aparece.
+- El servidor nunca le manda a un jugador su propia carta hasta que lo adivina o termina la partida.
 
 ## Publicarlo
 
