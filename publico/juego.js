@@ -1,6 +1,6 @@
 // Reglas del juego. Lo usan el servidor (modo Virtual) y el navegador (modo Local).
 
-import { TEMAS, MONTOS, DE_RESERVA, coincide, buscar, dolares } from './mazos.js';
+import { TEMAS, MONTOS, coincide, buscar, dolares } from './mazos.js';
 
 export const MAX_JUGADORES = 10;
 export const RANGOS = [20, 50, 100];
@@ -183,12 +183,12 @@ function sortear(p) {
     do n = 1 + azar(p.max); while (tomadas.has(n));
     return n;
   }
-  const todas = p.tema === 'dolares' ? MONTOS : (p.tema === 'propio' ? DE_RESERVA : TEMAS[p.tema].mazo).map(c => c.nombre);
+  const todas = p.tema === 'dolares' ? MONTOS : TEMAS[p.tema === 'propio' ? 'mezcla' : p.tema].mazo.map(c => c.nombre);
   const libres = todas.filter(c => !tomadas.has(c));
   let nuevas = libres.filter(c => !p.usadas.includes(c));
   if (!nuevas.length || p.tema === 'dolares') nuevas = libres;
   const carta = nuevas[azar(nuevas.length)];
-  if (p.tema !== 'dolares') p.usadas = [...p.usadas, carta].slice(-60);
+  if (p.tema !== 'dolares') p.usadas = [...p.usadas, carta].slice(-(p.tema === 'mezcla' ? 400 : 60));
   return carta;
 }
 
@@ -257,8 +257,9 @@ export function arriesgar(p, id, valor) {
   }
   const nombre = limpiar(valor, 40);
   exigir(nombre, 'Escribí a quién querés arriesgar.');
-  const acierto = coincide(p.tema, j.carta, nombre, true);
+  // El perdon por errores no vale si escribio justo otra carta (Austria no es Australia).
   const otro = buscar(p.tema, nombre);
+  const acierto = coincide(p.tema, j.carta, nombre, !otro);
   if (!acierto && !otro) {
     // La app no reconoce el nombre (un apodo, un error de dictado): deciden los demas.
     p.pregunta = { texto: `¿Es ${nombre}?`, regla: null, arriesgo: true };
@@ -274,6 +275,25 @@ function cerrarArriesgo(p, j, acierto) {
   if (acierto) ubicar(p, j);
   if (termino(p)) terminar(p);
   else if (acierto || p.ritmo !== 'adivinar') pasar(p);
+}
+
+// Una pista usa el turno, como una pregunta. Hay tres por carta y solo para nombres.
+export const PISTAS = 3;
+export function pista(p, id) {
+  const j = exigirTurno(p, id);
+  exigir(TEMAS[p.tema].tipo === 'texto', 'En esta categoría no hay pistas.');
+  const dadas = j.historial.filter(h => h.r === 'pista').length;
+  exigir(dadas < PISTAS, 'Ya usaste todas las pistas.');
+  // Sin el articulo: "Empieza con E" no ayuda si la carta es "El mate".
+  const nombre = j.carta.trim().replace(/^(?:el|la|los|las|un|una|the) (?=.)/i, '');
+  const letras = nombre.replace(/[^\p{L}\p{N}]/gu, '') || nombre, palabras = nombre.split(/\s+/).length;
+  const texto = [
+    `Empieza con ${letras[0].toUpperCase()}`,
+    `${palabras === 1 ? 'Es 1 palabra' : `Son ${palabras} palabras`} y ${letras.length} letras`,
+    `Termina con ${letras.at(-1).toUpperCase()}`,
+  ][dadas];
+  anotar(p, j, { texto, regla: null, r: 'pista' });
+  if (p.ritmo === 'una') pasar(p);
 }
 
 export function votar(p, id, voto) {

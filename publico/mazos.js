@@ -1,3 +1,5 @@
+import * as C from './cartas.js';
+
 // Categorias y mazos. Cada carta: Nombre | otras formas de decirlo, separadas por coma | ficha corta para los demas.
 // Para sumar cartas alcanza con agregar renglones.
 
@@ -240,17 +242,49 @@ const leer = texto => texto.trim().split('\n').map(r => {
 export const MONTOS = [1, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 5e6, 1e7, 1e8, 1e9];
 
 // tipo: numero (del 1 al max), monto (de la lista) o texto (un nombre).
+// persona: la carta es alguien, asi que se dice "Ana es Tesla" y no "Ana tiene Tesla".
 export const TEMAS = {
   numeros: { nombre: 'Números', tipo: 'numero', elegi: 'un número', sugerencias: ['¿Es mayor que ', '¿Está entre ', '¿Es par?', '¿Es múltiplo de ', '¿Termina en ', '¿Es primo?'] },
-  historia: { nombre: 'Personajes históricos', tipo: 'texto', elegi: 'un personaje histórico', mazo: leer(HISTORIA), sugerencias: ['¿Fue político?', '¿Nació en Argentina?', '¿Era mujer?', '¿Vivió en el siglo XX?', '¿Se dedicó a la ciencia?', '¿Fue artista?', '¿Fue militar?'] },
-  futbol: { nombre: 'Futbolistas', tipo: 'texto', elegi: 'un futbolista', mazo: leer(FUTBOL), sugerencias: ['¿Es argentino?', '¿Es delantero?', '¿Ganó un Mundial?', '¿Está retirado?', '¿Jugó en Boca?', '¿Jugó en River?', '¿Jugó en Europa?'] },
-  musica: { nombre: 'Bandas y cantantes', tipo: 'texto', elegi: 'una banda o cantante', mazo: leer(MUSICA), sugerencias: ['¿Es una banda?', '¿Canta en español?', '¿Es de Argentina?', '¿Es mujer?', '¿Hace rock?', '¿Es de antes del 2000?'] },
+  historia: { persona: true, nombre: 'Personajes históricos', tipo: 'texto', elegi: 'un personaje histórico', mazo: leer(HISTORIA), sugerencias: ['¿Fue político?', '¿Nació en Argentina?', '¿Era mujer?', '¿Vivió en el siglo XX?', '¿Se dedicó a la ciencia?', '¿Fue artista?', '¿Fue militar?'] },
+  futbol: { persona: true, nombre: 'Futbolistas', tipo: 'texto', elegi: 'un futbolista', mazo: leer(FUTBOL), sugerencias: ['¿Es argentino?', '¿Es delantero?', '¿Ganó un Mundial?', '¿Está retirado?', '¿Jugó en Boca?', '¿Jugó en River?', '¿Jugó en Europa?'] },
+  musica: { persona: true, nombre: 'Bandas y cantantes', tipo: 'texto', elegi: 'una banda o cantante', mazo: leer(MUSICA), sugerencias: ['¿Es una banda?', '¿Canta en español?', '¿Es de Argentina?', '¿Es mujer?', '¿Hace rock?', '¿Es de antes del 2000?'] },
   dolares: { nombre: 'Dólares', tipo: 'monto', elegi: 'un monto', sugerencias: ['¿Me alcanza para ', '¿Puedo comprar ', '¿Me compro un celular nuevo?', '¿Puedo viajar a Europa?', '¿Me compro un auto usado?', '¿Me compro una casa?', '¿Podría vivir sin trabajar?'] },
+  peliculas: { nombre: 'Películas', tipo: 'texto', elegi: 'una película', mazo: leer(C.PELICULAS), sugerencias: ['¿Es animada?', '¿Es argentina?', '¿Es de terror?', '¿Es comedia?', '¿Es de los 90?', '¿Tiene más de una parte?', '¿Ganó un Oscar?'] },
+  series: { nombre: 'Series y tele', tipo: 'texto', elegi: 'una serie', mazo: leer(C.SERIES), sugerencias: ['¿Es animada?', '¿Es argentina?', '¿Es de comedia?', '¿Está en Netflix?', '¿Es para chicos?', '¿Hay crímenes?', '¿Todos la vimos?'] },
+  ficcion: { nombre: 'Personajes de ficción', persona: true, tipo: 'texto', elegi: 'un personaje de ficción', mazo: leer(C.FICCION), sugerencias: ['¿Es humano?', '¿Es superhéroe?', '¿Es mujer?', '¿Es malo?', '¿Es de un cuento?', '¿Es de Disney?', '¿Es animado?'] },
+  actores: { nombre: 'Actores y tele', persona: true, tipo: 'texto', elegi: 'un actor o famoso de la tele', mazo: leer(C.ACTORES), sugerencias: ['¿Es de Argentina?', '¿Es mujer?', '¿Hace comedia?', '¿Es de Estados Unidos?', '¿Ganó un Oscar?', '¿Hizo de superhéroe?'] },
+  deportistas: { nombre: 'Otros deportistas', persona: true, tipo: 'texto', elegi: 'un deportista', mazo: leer(C.DEPORTISTAS), sugerencias: ['¿Es de Argentina?', '¿Juega al tenis?', '¿Juega al básquet?', '¿Es mujer?', '¿Está retirado?', '¿Es piloto?', '¿Ganó una medalla olímpica?'] },
+  clubes: { nombre: 'Clubes de fútbol', tipo: 'texto', elegi: 'un club', mazo: leer(C.CLUBES), sugerencias: ['¿Es argentino?', '¿Es europeo?', '¿Tiene rojo en la camiseta?', '¿Ganó la Libertadores?', '¿Jugó Messi ahí?', '¿Jugó Maradona ahí?'] },
+  animales: { nombre: 'Animales', tipo: 'texto', elegi: 'un animal', mazo: leer(C.ANIMALES), sugerencias: ['¿Es mamífero?', '¿Vive en el agua?', '¿Vuela?', '¿Es más grande que una persona?', '¿Come carne?', '¿Puede ser mascota?', '¿Hay en Argentina?'] },
+  paises: { nombre: 'Países', tipo: 'texto', elegi: 'un país', mazo: leer(C.PAISES), sugerencias: ['¿Está en América?', '¿Está en Europa?', '¿Está en Asia?', '¿Se habla español?', '¿Tiene mar?', '¿Ganó un Mundial?', '¿Hace frío?'] },
+  lugares: { nombre: 'Ciudades y lugares', tipo: 'texto', elegi: 'un lugar', mazo: leer(C.LUGARES), sugerencias: ['¿Está en Argentina?', '¿Es una ciudad?', '¿Es un monumento?', '¿Es natural?', '¿Está en Europa?', '¿Tiene playa?', '¿Fuiste alguna vez?'] },
+  comidas: { nombre: 'Comidas y bebidas', tipo: 'texto', elegi: 'una comida o bebida', mazo: leer(C.COMIDAS), sugerencias: ['¿Es dulce?', '¿Se come caliente?', '¿Es una fruta?', '¿Tiene carne?', '¿Se toma?', '¿Es típico de Argentina?', '¿Se come con la mano?'] },
+  objetos: { nombre: 'Objetos', tipo: 'texto', elegi: 'un objeto', mazo: leer(C.OBJETOS), sugerencias: ['¿Está en la cocina?', '¿Está en el baño?', '¿Usa electricidad?', '¿Entra en un bolsillo?', '¿Se usa todos los días?', '¿Es de metal?', '¿Hay uno acá?'] },
+  profesiones: { nombre: 'Profesiones', persona: true, tipo: 'texto', elegi: 'una profesión', mazo: leer(C.PROFESIONES), sugerencias: ['¿Hay que estudiar en la facultad?', '¿Usa uniforme?', '¿Trabaja al aire libre?', '¿Es peligroso?', '¿Trabaja con las manos?', '¿Atiende gente?', '¿Gana bien?'] },
+  marcas: { nombre: 'Marcas', tipo: 'texto', elegi: 'una marca', mazo: leer(C.MARCAS), sugerencias: ['¿Es de comida o bebida?', '¿Es argentina?', '¿Es de ropa?', '¿Es de tecnología?', '¿Es de autos?', '¿Es cara?', '¿La usamos todos?'] },
+  videojuegos: { nombre: 'Videojuegos', tipo: 'texto', elegi: 'un videojuego', mazo: leer(C.VIDEOJUEGOS), sugerencias: ['¿Hay disparos?', '¿Es de Nintendo?', '¿Se juega en el celular?', '¿Es de deportes?', '¿Es de los 80 o 90?', '¿Se juega en línea?'] },
+  argentina: { nombre: 'Bien argentino', tipo: 'texto', elegi: 'algo bien argentino', mazo: leer(C.ARGENTINA), sugerencias: ['¿Se come o se toma?', '¿Es un objeto?', '¿Es una fecha?', '¿Tiene que ver con el fútbol?', '¿Es del campo?', '¿Es música?', '¿Es un lugar?'] },
   propio: { nombre: 'Mazo propio', tipo: 'texto', elegi: 'lo que quieras', mazo: [], sugerencias: ['¿Es una persona?', '¿Lo conocemos todos?', '¿Es famoso?', '¿Está acá con nosotros?', '¿Es un animal?', '¿Se puede comer?'] },
 };
 
-// Al azar para el mazo propio, si alguien se va sin elegir.
-export const DE_RESERVA = [...TEMAS.historia.mazo, ...TEMAS.futbol.mazo, ...TEMAS.musica.mazo];
+// Todas las cartas juntas. La ficha dice de que categoria viene cada una.
+const vistas = new Set();
+TEMAS.mezcla = {
+  nombre: 'Mezcla de todo', tipo: 'texto', elegi: 'lo que quieras',
+  mazo: Object.values(TEMAS).flatMap(t => (t.mazo ?? []).map(c => ({ ...c, ficha: `${t.nombre}. ${c.ficha}`.trim() })))
+    .filter(c => !vistas.has(c.nombre) && vistas.add(c.nombre)),
+  sugerencias: ['¿Es una persona?', '¿Es real?', '¿Está vivo?', '¿Se puede comprar?', '¿Es de Argentina?', '¿Es más grande que una casa?', '¿Se puede comer?'],
+};
+
+// Como se muestran al elegir categoria.
+export const GRUPOS = [
+  ['Personas', ['historia', 'futbol', 'deportistas', 'musica', 'actores', 'profesiones']],
+  ['Pantallas y cuentos', ['peliculas', 'series', 'ficcion', 'videojuegos']],
+  ['El mundo', ['animales', 'paises', 'lugares', 'argentina']],
+  ['Cosas', ['comidas', 'objetos', 'marcas', 'clubes']],
+  ['Con números', ['numeros', 'dolares']],
+  ['Sorpresa', ['mezcla', 'propio']],
+];
 
 export function ficha(tema, nombre) {
   return TEMAS[tema].mazo?.find(c => c.nombre === nombre)?.ficha ?? '';
@@ -264,7 +298,7 @@ export function dolares(n) {
 
 // ---------- Comparar nombres ----------
 const plano = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:el|la|los|las|the|a) (?=.)/, '');
+  .replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:el|la|los|las|the|a|un|una) (?=.)/, '');
 
 function distancia(a, b) {
   let fila = Array.from({ length: b.length + 1 }, (_, i) => i);

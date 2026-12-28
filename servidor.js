@@ -104,6 +104,7 @@ export function crearServidor() {
     arriesgar: (s, id, m) => juego.arriesgar(s.partida, id, m.valor),
     votar: (s, id, m) => juego.votar(s.partida, id, m.voto),
     cerrar: (s, id) => juego.cerrarVotos(s.partida, id),
+    pista: (s, id) => juego.pista(s.partida, id),
     saltar: (s, id) => juego.saltar(s.partida, id),
   };
 

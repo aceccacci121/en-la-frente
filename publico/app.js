@@ -1,10 +1,10 @@
 import * as J from './juego.js';
-import { TEMAS, MONTOS, ficha, dolares } from './mazos.js';
+import { TEMAS, GRUPOS, MONTOS, ficha, dolares } from './mazos.js';
 
 const app = document.getElementById('app');
 const avisoEl = document.getElementById('aviso');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const VOTO = { si: 'Sí', no: 'No', nose: 'No sé' };
+const VOTO = { si: 'Sí', no: 'No', nose: 'No sé', pista: 'Pista' };
 
 // ---------- Memoria del navegador (puede no estar disponible) ----------
 const memoria = {
@@ -24,6 +24,7 @@ let campos = { nombre: memoria.leer('nombre') ?? '', codigo: '', pregunta: '', n
 let sel = null;               // numero tocado en la tira
 let tachados = memoria.leer('tachados') ?? {}; // tachados a mano, por jugador
 let confirmaSalir = false;
+let eligeTema = false;        // lista de categorias abierta
 const Voz = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 let oido = null, oyendo = null; // dictado en curso y campo que se esta llenando
 
@@ -70,7 +71,7 @@ function historial(lista, vacio) {
 function tiene(v, j) {
   if (v.tema === 'numeros') return `${esc(j.nombre)} tiene el ${j.carta}`;
   if (v.tema === 'dolares') return `${esc(j.nombre)} tiene ${dolares(j.carta)}`;
-  return `${esc(j.nombre)} ${v.tema === 'propio' ? 'tiene' : 'es'} ${esc(j.carta)}`;
+  return `${esc(j.nombre)} ${TEMAS[v.tema].persona ? 'es' : 'tiene'} ${esc(j.carta)}`;
 }
 const carta = (v, c) => (c === null ? '?' : v.tema === 'dolares' ? dolares(c) : esc(c));
 const chica = v => (v.tema === 'numeros' ? '' : 'texto');
@@ -82,6 +83,7 @@ const conVoz = (id, extra) => `<div class="fila">${campo(id, extra)}${Voz ? `<bu
 // Pantalla de quien pregunta. No incluye nunca su carta: la vista del juego ya viene sin ella.
 function preguntar(v) {
   const yo = v.jugadores.find(j => j.id === v.yo);
+  const pistas = yo.historial.filter(h => h.r === 'pista').length;
   const solo = v.jugadores.filter(j => j.puesto === null && !j.fuera).length === 1;
   const aviso = v.ritmo === 'una' ? 'Hacé una pregunta y pasa el turno.' : 'Preguntá todo lo que quieras hasta adivinar.';
   return `<p>${aviso}</p>${sabido(yo.historial)}<section class="hoja">
@@ -90,7 +92,7 @@ function preguntar(v) {
     <p class="entendi" id="entendi"></p>
     ${boton('preguntar', 'Preguntar', 'fuerte')}
   </section>
-  ${TEMAS[v.tema].tipo === 'texto' ? `<section class="hoja"><form data-form="arriesgar"><label for="arriesgo">¿Ya sabés ${v.tema === 'propio' ? 'qué es' : 'quién es'}? Arriesgá</label>${conVoz('arriesgo', 'maxlength="40" placeholder="Escribí el nombre" enterkeyhint="send"')}</form>${boton('arriesgar', 'Arriesgar', 'bnose')}</section>` : `<section class="hoja">${tira(v)}</section>`}
+  ${TEMAS[v.tema].tipo === 'texto' ? `<section class="hoja"><form data-form="arriesgar"><label for="arriesgo">¿Ya sabés ${TEMAS[v.tema].persona ? 'quién es' : 'qué es'}? Arriesgá</label>${conVoz('arriesgo', 'maxlength="40" placeholder="Escribí el nombre" enterkeyhint="send"')}</form>${boton('arriesgar', 'Arriesgar', 'bnose')}${pistas < J.PISTAS ? boton('pista', `Pedir una pista (${J.PISTAS - pistas === 1 ? 'queda 1' : `quedan ${J.PISTAS - pistas}`})`, 'chato') : ''}${v.ritmo === 'una' && pistas < J.PISTAS ? '<small>Pedir una pista usa tu turno.</small>' : ''}</section>` : `<section class="hoja">${tira(v)}</section>`}
   ${solo ? '' : boton('saltar', 'Pasar el turno', 'chato')}`;
 }
 
@@ -106,11 +108,13 @@ function entendido() {
 
 const AYUDA = {
   dolares: 'Te toca un monto en dólares. Preguntá qué podrías comprar o tener con esa plata.',
+  mezcla: 'Puede tocar cualquier cosa: un prócer, una comida, un país, una película…',
   propio: 'Cada uno le escribe al siguiente lo que quiera: un amigo, un objeto, un chiste interno.',
 };
 const RITMO = { una: '1 pregunta', adivinar: 'Hasta adivinar' };
 function ajustes(v) {
-  return `<fieldset class="opciones temas"><legend>Categoría</legend>${Object.entries(TEMAS).map(([k, t]) => `<button data-a="tema" data-v="${k}" aria-pressed="${v.tema === k}">${t.nombre}</button>`).join('')}</fieldset>
+  return `<div class="fila"><div class="crece"><small>Categoría</small><h3 class="elegida">${TEMAS[v.tema].nombre}</h3></div>${boton('vertemas', eligeTema ? 'Cerrar' : 'Cambiar', 'nota')}</div>
+  ${eligeTema ? GRUPOS.map(([titulo, temas]) => `<fieldset class="opciones temas"><legend>${titulo}</legend>${temas.map(k => `<button data-a="tema" data-v="${k}" aria-pressed="${v.tema === k}">${TEMAS[k].nombre}</button>`).join('')}</fieldset>`).join('') : ''}
   ${AYUDA[v.tema] ? `<small>${AYUDA[v.tema]}</small>` : ''}
   ${v.tema === 'numeros' ? `<fieldset class="opciones"><legend>Números</legend>${J.RANGOS.map(n => `<button data-a="max" data-v="${n}" aria-pressed="${v.max === n}">1 al ${n}</button>`).join('')}</fieldset>` : ''}
   ${v.tema === 'propio' ? '' : `<fieldset class="opciones"><legend>Quién reparte</legend>
@@ -165,7 +169,7 @@ const PANTALLAS = {
       ${boton('local', 'Local<span>Un solo celular que se van pasando</span>', 'nota')}
       ${boton('virtual', 'Virtual<span>Cada uno en su teléfono, con un código de sala</span>')}
       <details><summary>Cómo se juega</summary><ol>
-        <li>Elijan una categoría: números, personajes, futbolistas, bandas, dólares o un mazo propio.</li><li>Cada jugador tiene un papelito. Lo ven todos menos él.</li><li>En tu turno hacés una pregunta de sí o no.</li>
+        <li>Elijan una categoría. Hay de todo: personajes, películas, animales, comidas, números y más.</li><li>Cada jugador tiene un papelito. Lo ven todos menos él.</li><li>En tu turno hacés una pregunta de sí o no.</li>
         <li>Te contesten lo que te contesten, le toca al siguiente.</li><li>La app te guarda tus preguntas y las respuestas para tu próximo turno.</li><li>En tu turno también podés arriesgar. Gana quien adivina primero.</li></ol></details>
     </div>`,
 
@@ -190,7 +194,7 @@ const PANTALLAS = {
     if (local.paso === 'resultado') {
       const u = x.ultimo, gano = u.arriesgo && u.r === 'si', sigue = x.fase === 'turno' && x.jugadores[x.turno].id === u.id;
       const titulo = gano ? '¡Era!' : u.arriesgo ? 'No es' : VOTO[u.r];
-      return `<div class="crece medio abajo" style="align-content:center"><p>${esc(u.nombre)} preguntó: ${esc(u.texto)}</p><p class="grande">${titulo}</p>
+      return `<div class="crece medio abajo" style="align-content:center">${u.r === 'pista' ? `<p>Pista para ${esc(u.nombre)}</p><h2>${esc(u.texto)}</h2>` : `<p>${esc(u.nombre)} preguntó: ${esc(u.texto)}</p><p class="grande">${titulo}</p>`}
         ${u.corregida ? '<p>La app hizo la cuenta y corrigió la respuesta.</p>' : ''}</div>
         <div class="abajo">${x.fase === 'fin' ? boton('verfinal', 'Ver cómo quedó', 'nota') : sigue ? boton('nota', 'Seguir preguntando', 'nota')
           : `<p>Pasale el celular a <strong>${esc(x.jugadores[x.turno].nombre)}</strong>.</p>${boton('nota', `Soy ${esc(x.jugadores[x.turno].nombre)}`, 'nota')}`}</div>`;
@@ -266,7 +270,7 @@ function pintar(arriba = false) {
   entendido();
   if (arriba) scrollTo(0, 0);
 }
-function ir(a) { callar(); pantalla = a; confirmaSalir = false; pintar(true); }
+function ir(a) { callar(); eligeTema = false; pantalla = a; confirmaSalir = false; pintar(true); }
 
 // ---------- Conexion (modo Virtual) ----------
 const BASE = (window.SERVIDOR || location.origin).replace(/\/$/, '');
@@ -424,7 +428,8 @@ const acciones = {
     document.getElementById('nombre').focus();
   },
   sacar(id) { jugada({ t: 'quitar', id }, () => J.quitar(p(), id)); },
-  tema(t) { jugada({ t: 'configurar', tema: t }, () => J.configurar(p(), { tema: t })); },
+  vertemas() { eligeTema = !eligeTema; pintar(); },
+  tema(t) { eligeTema = false; jugada({ t: 'configurar', tema: t }, () => J.configurar(p(), { tema: t })); },
   max(n) { jugada({ t: 'configurar', max: +n }, () => J.configurar(p(), { max: +n })); },
   modo(m) { jugada({ t: 'configurar', modo: m }, () => J.configurar(p(), { modo: m })); },
   ritmo(r) { jugada({ t: 'configurar', ritmo: r }, () => J.configurar(p(), { ritmo: r })); },
@@ -468,6 +473,7 @@ const acciones = {
   tacharhasta(n) { tacharVarios(m => m <= +n); },
   tachardesde(n) { tacharVarios(m => m >= +n); },
   dictar,
+  pista() { jugada({ t: 'pista' }, () => { J.pista(p(), idActual()); local.paso = 'resultado'; nuevoTurno(); }); },
   arriesgar(n) {
     const valor = TEMAS[(enRed() ? red : p()).tema].tipo === 'texto' ? campos.arriesgo : +n;
     jugada({ t: 'arriesgar', valor }, () => {

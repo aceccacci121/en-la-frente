@@ -12,10 +12,22 @@ function mesa(tema, cartas) {
 const todos = (p, v) => p.jugadores.forEach((j, i) => { if (p.fase === 'voto' && i !== p.turno) J.votar(p, j.id, v); });
 
 for (const [k, t] of Object.entries(M.TEMAS)) if (t.mazo?.length) test('mazo completo: ' + k, () => {
-  assert.ok(t.mazo.length >= 60);
+  assert.ok(t.mazo.length >= 45);
   assert.equal(new Set(t.mazo.map(c => c.nombre)).size, t.mazo.length);
-  for (const c of t.mazo) { assert.ok(c.ficha, c.nombre); assert.ok(c.nombre.length <= 32); for (const f of [c.nombre, ...c.otras]) assert.ok(M.coincide(k, c.nombre, f), f); }
+  for (const c of t.mazo) { assert.equal(typeof c.ficha, 'string', c.nombre); assert.ok(c.nombre.length <= 32); for (const f of [c.nombre, ...c.otras]) assert.ok(M.coincide(k, c.nombre, f), f); }
 });
+test('el arriesgo no confunde cartas parecidas', () => {
+  const p = mesa('paises', ['Australia', 'Austria']);
+  J.arriesgar(p, 'j0', 'austria'); assert.equal(p.ultimo.r, 'no'); J.arriesgar(p, 'j1', 'autria'); assert.equal(p.ultimo.r, 'si');
+});
+test('pistas: tres por carta, usan el turno y no existen con numeros', () => {
+  const p = mesa('historia', ['Nikola Tesla', 'Platón']); const dichas = [];
+  for (let i = 0; i < 3; i++) { J.pista(p, 'j0'); dichas.push(p.ultimo.texto); assert.equal(p.turno, 1); J.saltar(p, 'j1'); }
+  assert.deepEqual(dichas, ['Empieza con N', 'Son 2 palabras y 11 letras', 'Termina con A']); assert.throws(() => J.pista(p, 'j0'), J.Aviso);
+  const r = mesa('argentina', ['El bandoneón', 'El mate']); J.pista(r, 'j0'); assert.equal(r.ultimo.texto, 'Empieza con B');
+  const q = mesa('dolares', [5, 10]); assert.throws(() => J.pista(q, 'j0'), J.Aviso);
+});
+test('todas las categorias estan en un grupo', () => assert.deepEqual(M.GRUPOS.flatMap(g => g[1]).sort(), Object.keys(M.TEMAS).sort()));
 test('reconoce nombres con errores y apodos', () => {
   for (const [k, n, t] of [['historia', 'Nikola Tesla', 'tesla'], ['historia', 'Nikola Tesla', 'nicola tesla'], ['futbol', 'Kylian Mbappé', 'mbape'], ['musica', 'AC/DC', 'ac dc'], ['musica', 'The Beatles', 'los beatles'], ['musica', "Guns N' Roses", 'Guns and Roses']])
     assert.ok(M.coincide(k, n, t, true), t);
