@@ -148,19 +148,68 @@ function formElegir(v) {
 }
 
 // ---------- Pantallas ----------
-const DIBUJO = `<svg viewBox="0 0 400 260" role="img" aria-label="Una persona con un papelito en la frente que tiene un signo de pregunta">
-  <path d="M40 260C46 226 92 214 150 208h100c58 6 104 18 110 52z" fill="#2b0f2e"/>
-  <path d="M168 176h64v40c-14 16-50 16-64 0z" fill="#c67d58"/>
-  <path d="M94 120C82 40 134 2 200 2s118 38 106 118l-14 20H108z" fill="#2b0f2e"/>
-  <ellipse cx="112" cy="132" rx="13" ry="19" fill="#dc936b"/><ellipse cx="288" cy="132" rx="13" ry="19" fill="#dc936b"/>
-  <path d="M114 90c0-44 34-62 86-62s86 18 86 62v36c0 44-38 76-86 76s-86-32-86-76z" fill="#eaa67c"/>
-  <g transform="rotate(-4 200 60)"><path d="M150 14h100v76l-14 12H150z" fill="#ffe45c"/><path d="M250 90h-14v12z" fill="#d9b92e"/>
-    <text x="198" y="84" text-anchor="middle" font-family="Permanent Marker,cursive" font-size="72" fill="#2b0f2e">?</text></g>
-  <path d="M142 122q18-13 36-4M222 118q18-9 36 4" stroke="#2b0f2e" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <ellipse cx="162" cy="139" rx="14" ry="11" fill="#fff"/><ellipse cx="238" cy="139" rx="14" ry="11" fill="#fff"/>
-  <circle cx="163" cy="133" r="6.5" fill="#2b0f2e"/><circle cx="239" cy="133" r="6.5" fill="#2b0f2e"/>
-  <path d="M200 142q-9 18 3 20" stroke="#b96f4c" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <path d="M182 180q20-8 34 3" stroke="#2b0f2e" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
+const DIBUJO = `<svg viewBox="0 0 400 320" role="img" aria-label="Tres amigos en una mesa con papelitos en la frente. El del medio mira el suyo, que tiene un signo de pregunta, mientras los otros se ríen">
+<defs>
+<clipPath id="caraA"><path d="M152 118c0-34 20-48 48-48s48 14 48 48l-2 44c-2 34-24 54-46 54s-44-20-46-54z"/></clipPath>
+<clipPath id="caraB"><path d="M-37-28C-37-56-20-64 0-64s37 8 37 36l-2 32C33 36 16 50 0 50s-33-14-35-46z"/></clipPath>
+</defs>
+<path d="M0 330V214c30-70 76-150 200-150s170 80 200 150v116z" fill="#c01f58"/>
+<g fill="#ffe45c" font-family="Permanent Marker,cursive"><text x="26" y="66" font-size="34" transform="rotate(-16 26 66)">?</text><text x="352" y="58" font-size="40" transform="rotate(14 352 58)">?</text><text x="306" y="30" font-size="22" transform="rotate(-8 306 30)">?</text><text x="92" y="32" font-size="24" transform="rotate(10 92 32)">?</text></g>
+
+<g>
+<path d="M-6 330c2-62 20-92 60-98h50c38 6 54 38 56 98z" fill="#ff8f3f"/>
+<path d="M62 232c4 18 32 20 40 0l-2-20H64z" fill="#c98058"/>
+<path d="M54 232l-8 4c8 26 60 28 72 0l-10-4c-8 16-44 18-54 0z" fill="#fff3df"/>
+<g transform="translate(80 170) rotate(9)">
+<ellipse cx="-38" cy="2" rx="8" ry="12" fill="#d08a60"/><ellipse cx="38" cy="2" rx="8" ry="12" fill="#c57d54"/>
+<path d="M-37-28C-37-56-20-64 0-64s37 8 37 36l-2 32C33 36 16 50 0 50s-33-14-35-46z" fill="#e3a175"/>
+<g clip-path="url(#caraB)"><path d="M14-70h40V60H6C26 30 26-30 14-70z" fill="#d08a60" opacity=".55"/>
+<path d="M-40-6c6 14 10 18 16 18 8 0 14-6 24-6s16 6 24 6c6 0 10-4 16-18v70h-80z" fill="#6b2f1c"/></g>
+<path d="M-42-22c-6-34 10-56 44-56 32 0 50 16 42 56-6-10-8-18-10-26-16 4-40 4-60-2-6 8-12 16-16 28z" fill="#6b2f1c"/>
+<path d="M-18 14c10 5 26 5 36 0 0 18-8 26-18 26s-18-8-18-26z" fill="#4a1020"/><path d="M-15 15.500c10 4 20 4 30 0l-1 6c-9 2.5-19 2.5-28 0z" fill="#fff"/><path d="M-9 34c4-6 14-6 18 0-5 7-13 7-18 0z" fill="#f0627a"/>
+<path d="M-25-6c3-8 13-8 16 0M9-6c3-8 13-8 16 0" stroke="#2b0f2e" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M-2-6c-3 8-4 11 3 12" stroke="#b96f4c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<g transform="rotate(-5) translate(0 -38)"><path d="M-29-24h58v44H-29z" fill="#d9b92e" transform="translate(2 3)" opacity=".5"/><path d="M-29-24h58v36l-9 8h-49z" fill="#ffe45c"/><path d="M29 12h-9v8z" fill="#d9b92e"/><text y="9" text-anchor="middle" font-family="Permanent Marker,cursive" font-size="31" fill="#2b0f2e">42</text></g>
+</g>
+</g>
+
+<g>
+<g transform="translate(322 168) rotate(-8)"><path d="M-46-18c-3-44 14-64 46-64s50 20 46 64c-2 24 3 40 7 54 4 16-8 28-24 28h-58c-16 0-28-12-24-28 4-14 9-30 7-54z" fill="#f2b233"/></g>
+<path d="M238 330c2-62 20-90 58-96h50c40 6 58 36 60 96z" fill="#fff3df"/>
+<path d="M243 300h161M240 316h166M250 284h148M260 268h130" stroke="#19917a" stroke-width="7"/>
+<path d="M300 234c6 18 36 18 42 0l-3-22h-36z" fill="#e0a184"/>
+<g transform="translate(322 168) rotate(-8)">
+<path d="M-37-28C-37-56-20-64 0-64s37 8 37 36l-2 32C33 36 16 50 0 50s-33-14-35-46z" fill="#ffcfb0"/>
+<g clip-path="url(#caraB)"><path d="M14-70h40V60H6C26 30 26-30 14-70z" fill="#f0a98a" opacity=".45"/><circle cx="-23" cy="12" r="9" fill="#f58a86" opacity=".6"/><circle cx="23" cy="12" r="9" fill="#f58a86" opacity=".6"/></g>
+<path d="M-40 6c-8-40 4-78 40-80 38 0 50 36 40 80-4-14-6-30-8-44-18 2-44 2-62-2-2 16-4 32-10 46z" fill="#ffc74a"/>
+<path d="M-25-2c3-8 13-8 16 0M9-2c3-8 13-8 16 0" stroke="#2b0f2e" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M-15 20c9 4 21 4 30 0-1 14-7 20-15 20s-14-6-15-20z" fill="#7a1530"/><path d="M-12 21.500c8 3 16 3 24 0l-1 5c-7 2-15 2-22 0z" fill="#fff"/>
+<path d="M0-2c-3 7-3 10 3 11" stroke="#e0907a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<g transform="rotate(6) translate(0 -38)"><path d="M-31-24h62v44h-62z" fill="#d9b92e" transform="translate(2 3)" opacity=".5"/><path d="M-31-24h62v36l-9 8h-53z" fill="#ffe45c"/><path d="M31 12h-9v8z" fill="#d9b92e"/><text y="6" text-anchor="middle" font-family="Permanent Marker,cursive" font-size="22" fill="#2b0f2e">Gato</text></g>
+</g>
+</g>
+
+<g>
+<g fill="#2b0f2e"><circle cx="200" cy="74" r="44"/><circle cx="160" cy="84" r="30"/><circle cx="240" cy="84" r="30"/><circle cx="142" cy="112" r="25"/><circle cx="258" cy="112" r="25"/><circle cx="140" cy="142" r="21"/><circle cx="260" cy="142" r="21"/><circle cx="176" cy="54" r="26"/><circle cx="224" cy="54" r="26"/><circle cx="147" cy="166" r="15"/><circle cx="253" cy="166" r="15"/></g>
+<g stroke="#5b2f60" stroke-width="4" fill="none" stroke-linecap="round"><path d="M160 58q6-14 20-14M212 38q12 0 18 10M136 92q2-12 12-16M254 80q10 4 12 16M128 134q0-10 8-14M264 124q8 6 7 16"/></g>
+<path d="M96 330c4-58 26-84 72-92h64c46 8 68 34 72 92z" fill="#13806c"/>
+<path d="M232 238c46 8 68 34 72 92h-40c2-44-8-74-32-92z" fill="#0c6555"/>
+<path d="M176 200h48v36c-6 20-42 20-48 0z" fill="#8f4f30"/>
+<path d="M168 236c4 30 60 30 64 0l10 3c-6 44-78 44-84 0z" fill="#19a58a"/>
+<ellipse cx="150" cy="150" rx="10" ry="15" fill="#a9623d"/><ellipse cx="250" cy="150" rx="10" ry="15" fill="#9a5735"/>
+<circle cx="149" cy="172" r="5" fill="#ffe45c"/><circle cx="251" cy="172" r="5" fill="#ffe45c"/>
+<path d="M152 118c0-34 20-48 48-48s48 14 48 48l-2 44c-2 34-24 54-46 54s-44-20-46-54z" fill="#bd7449"/>
+<g clip-path="url(#caraA)"><path d="M216 60h50v170h-62c28-40 28-120 12-170z" fill="#9a5735" opacity=".5"/><circle cx="170" cy="177" r="11" fill="#e0665a" opacity=".45"/><circle cx="230" cy="177" r="11" fill="#e0665a" opacity=".45"/></g>
+<path d="M160 133q13-13 29-5" stroke="#2b0f2e" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M212 124q15-10 28 5" stroke="#2b0f2e" stroke-width="6" fill="none" stroke-linecap="round"/>
+<circle cx="177" cy="154" r="14" fill="#fff"/><circle cx="223" cy="154" r="14" fill="#fff"/>
+<circle cx="180" cy="147" r="7" fill="#2b0f2e"/><circle cx="220" cy="147" r="7" fill="#2b0f2e"/><circle cx="182.5" cy="144.5" r="2.2" fill="#fff"/><circle cx="222.5" cy="144.5" r="2.2" fill="#fff"/>
+<g fill="none" stroke="#fff3df" stroke-width="4.5"><circle cx="177" cy="154" r="18"/><circle cx="223" cy="154" r="18"/><path d="M195 152q5-4 10 0M159 151l-8-3M241 151l8-3"/></g>
+<path d="M200 164c-6 9-7 14 3 15" stroke="#8a4a2c" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M186 196q10-7 17-2t14-3" stroke="#4a1020" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g transform="rotate(-5 200 92)"><path d="M160 54h84v68h-84z" fill="#6b1636" opacity=".35"/><path d="M157 50h86v56l-14 13h-72z" fill="#ffe45c"/><path d="M243 106h-14v13z" fill="#d9b92e"/><path d="M157 50h86v9h-86z" fill="#fff" opacity=".28"/><text x="200" y="107" text-anchor="middle" font-family="Permanent Marker,cursive" font-size="60" fill="#2b0f2e">?</text></g>
+</g>
+<path d="M0 316h400v14H0z" fill="#2b0f2e"/>
+</svg>`;
 
 const PANTALLAS = {
   inicio: () => `<header><h1>En la frente</h1><p>Todos ven tu papelito menos vos. Preguntá hasta adivinarlo.</p></header>${DIBUJO}
