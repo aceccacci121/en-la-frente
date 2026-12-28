@@ -1,4 +1,5 @@
 import * as J from './juego.js';
+import { hayVoz, escuchar, elegirMejor } from './voz.js';
 import { TEMAS, GRUPOS, MONTOS, ficha, dolares } from './mazos.js';
 
 const app = document.getElementById('app');
@@ -25,8 +26,7 @@ let sel = null;               // numero tocado en la tira
 let tachados = memoria.leer('tachados') ?? {}; // tachados a mano, por jugador
 let confirmaSalir = false;
 let eligeTema = false;        // lista de categorias abierta
-const Voz = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-let oido = null, oyendo = null; // dictado en curso y campo que se esta llenando
+let escucha = null, oyendo = null, estadoVoz = {}; // dictado en curso, campo que se llena y lo que se le dice a la persona
 
 const p = () => local.partida;
 const guardarLocal = () => memoria.guardar('local', local);
@@ -78,7 +78,8 @@ const chica = v => (v.tema === 'numeros' ? '' : 'texto');
 const laFicha = (v, c) => { const f = c === null ? '' : ficha(v.tema, c); return f ? `<p class="ficha">${esc(f)}</p>` : ''; };
 
 const MICROFONO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>';
-const conVoz = (id, extra) => `<div class="fila">${campo(id, extra)}${Voz ? `<button type="button" data-a="dictar" data-v="${id}" class="mic ${oyendo === id ? 'oyendo' : ''}" aria-label="Decirlo en voz alta" aria-pressed="${oyendo === id}">${MICROFONO}</button>` : ''}</div>`;
+const PARAR = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>';
+const conVoz = (id, extra) => `<div class="fila">${campo(id, extra)}${hayVoz ? `<button type="button" data-a="dictar" data-v="${id}" class="mic ${oyendo === id ? 'oyendo' : ''}" aria-label="${oyendo === id ? 'Terminar de hablar' : 'Decirlo en voz alta'}">${oyendo === id ? PARAR : MICROFONO}</button>` : ''}</div>${hayVoz ? `<p class="voz" id="voz-${id}" role="status">${esc(estadoVoz[id] ?? '')}</p>` : ''}`;
 
 // Pantalla de quien pregunta. No incluye nunca su carta: la vista del juego ya viene sin ella.
 function preguntar(v) {
@@ -411,31 +412,46 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Voz ----------
-function callar() { oido?.abort(); oido = null; oyendo = null; }
+function callar() {
+  escucha?.cancelar();
+  escucha = null;
+  oyendo = null;
+  estadoVoz = {};
+}
+
+function estadoDe(id, texto) {
+  estadoVoz = { [id]: texto };
+  const el = document.getElementById('voz-' + id);
+  if (el) el.textContent = texto;
+}
 
 function dictar(id) {
-  if (oyendo === id) { oido.stop(); return; }
+  if (oyendo === id) { estadoDe(id, 'Un segundo…'); escucha.listo(); return; }
   callar();
-  const este = oido = new Voz();
+  document.activeElement?.blur?.(); // con el teclado abierto, algunos telefonos no sueltan el microfono
   oyendo = id;
-  Object.assign(este, { lang: 'es-AR', interimResults: true, continuous: false });
-  este.onresult = e => {
-    if (oido !== este) return;
-    const dicho = [...e.results].map(r => r[0].transcript).join('').trim();
-    campos[id] = id === 'pregunta' ? `¿${dicho.replace(/[¿?.]/g, '').replace(/^./, c => c.toUpperCase())}?` : dicho.replace(/[.]$/, '');
+  estadoDe(id, 'Preparando el micrófono…');
+  pintar();
+  const tema = (enRed() ? red : p()).tema;
+  const poner = texto => {
+    campos[id] = texto;
     const el = document.getElementById(id);
-    if (el) el.value = campos[id];
+    if (el) el.value = texto;
     entendido();
   };
-  este.onerror = e => {
-    if (oido !== este || e.error === 'aborted') return;
-    avisar({ 'not-allowed': 'Falta permiso para usar el micrófono. También podés dictar con el micrófono del teclado.', 'no-speech': 'No se escuchó nada. Tocá el micrófono y probá de nuevo.' }[e.error]
-      ?? 'La voz no anda en este navegador. Probá con el micrófono del teclado.');
-  };
-  este.onend = () => { if (oido === este) { oido = null; oyendo = null; pintar(); } };
-  try { este.start(); } catch { callar(); avisar('No se pudo usar el micrófono.'); }
-  pintar();
+  escucha = escuchar({
+    estado: texto => estadoDe(id, texto),
+    texto: parcial => { poner(parcial); estadoDe(id, 'Escuchando…'); },
+    fin(versiones, problema) {
+      escucha = null;
+      oyendo = null;
+      if (!problema) poner(elegirMejor(versiones, id, tema));
+      estadoDe(id, problema ?? 'Si no es lo que dijiste, tocá el micrófono y repetilo.');
+      pintar();
+    },
+  });
 }
+document.addEventListener('visibilitychange', () => { if (document.hidden && oyendo) { callar(); pintar(); } });
 
 function tacharVarios(cumple) {
   const id = idActual();

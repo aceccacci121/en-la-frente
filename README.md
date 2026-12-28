@@ -23,6 +23,7 @@ npm test
 | `publico/mazos.js` | Categorías, primeros mazos y comparación de nombres |
 | `publico/cartas.js` | El resto de los mazos. Para sumar una carta, agregar un renglón |
 | `publico/app.js` | Pantallas, partida local y conexión con la sala |
+| `publico/voz.js` | Dictado: reintentos, avisos y elección de lo que mejor se entiende |
 | `publico/index.html` | Página y estilos |
 | `servidor.js` | Sirve la web y maneja las salas |
 | `pruebas/` | Pruebas de las reglas y del servidor |
